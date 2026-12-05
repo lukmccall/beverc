@@ -92,8 +92,10 @@ internal class TypeEncoder(
     }
   }
 
-  fun IrClass.mirrorTarget(): String? {
-    val annotation = getAnnotation(BevercNames.MIRROR_ANNOTATION) ?: return null
-    return (annotation.arguments.getOrNull(0) as? IrConst)?.value as? String ?: ""
-  }
+}
+
+/** The name of the class a `@Mirror` stands for: `""` for an unnamed mirror, `null` when this is not a mirror. */
+internal fun IrClass.mirrorTarget(): String? {
+  val annotation = getAnnotation(BevercNames.MIRROR_ANNOTATION) ?: return null
+  return (annotation.arguments.getOrNull(0) as? IrConst)?.value as? String ?: ""
 }

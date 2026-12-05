@@ -15,6 +15,9 @@ object BevercErrors : KtDiagnosticsContainer() {
   /** `shape(...)` argument is not a class literal of a `@Shape` class. */
   val NOT_A_SHAPE_REFERENCE by error0<KtElement>()
 
+  /** `supertypes(...)` argument is not a class literal of a `@Mirror` with a name. */
+  val NOT_A_MIRROR_REFERENCE by error0<KtElement>()
+
   /** `template(...)` / `shape(...)` refers to a declaration of another module, whose model is not available. */
   val TEMPLATE_FROM_OTHER_MODULE by error1<KtElement, String>()
 
@@ -39,6 +42,11 @@ object BevercErrorMessages : BaseDiagnosticRendererFactory() {
     map.put(
       BevercErrors.NOT_A_SHAPE_REFERENCE,
       "The argument of 'beverc.shape()' must be a class literal of a class annotated with '@Shape'.",
+    )
+    map.put(
+      BevercErrors.NOT_A_MIRROR_REFERENCE,
+      "The argument of 'supertypes()' must be a class literal of a '@Mirror' with a class name, " +
+        "e.g. '@Mirror(\"com.example.Foo\") interface FooMirror'.",
     )
     map.put(
       BevercErrors.TEMPLATE_FROM_OTHER_MODULE,

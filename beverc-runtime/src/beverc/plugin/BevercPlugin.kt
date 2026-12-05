@@ -68,6 +68,7 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
+import kotlin.reflect.KClass
 
 /**
  * Declarative description of a compiler plugin whose generated code comes from templates.
@@ -237,6 +238,34 @@ public class MembersBuilder internal constructor() {
    */
   public fun supertypes(shape: ClassShape, typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() }) {
     supertypes += SupertypeSpec(shape, typeArguments)
+  }
+
+  /**
+   * Adds the existing class [fqName] as a supertype (unless the class already has it), without a wrapper shape.
+   * The class is resolved in the target compilation, so it can be one the plugin module cannot see; a
+   * [Mirror][beverc.Mirror]'s fully qualified name works too. [typeArguments] are its type arguments, e.g.
+   * `supertypes("com.example.Describer") { listOf(ownerType) }`.
+   *
+   * A class that cannot be resolved fails the compilation with an error naming it. Use the [ClassShape] overload to add members
+   * or to bind type parameters of a shape at once.
+   */
+  public fun supertypes(fqName: String, typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() }) {
+    supertypes += SupertypeSpec.named(fqName, typeArguments)
+  }
+
+  /**
+   * [supertypes] for the class a named [Mirror][beverc.Mirror] stands for: `supertypes(RecordMirror::class)` with
+   * `@Mirror("com.example.Record") interface RecordMirror`. The beverc compiler plugin rewrites the call, while the
+   * plugin module compiles, into `supertypes("com.example.Record")`, so the name is written once and renames follow.
+   *
+   * [mirror] must be a class literal of a mirror with a name; an unnamed mirror stands for the class it is applied
+   * to and is rejected. Type arguments of the mirror are not used: pass them as [typeArguments].
+   */
+  @Suppress("UNUSED_PARAMETER")
+  public fun supertypes(mirror: KClass<*>, typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() }) {
+    throw IllegalStateException(
+      "supertypes(KClass) is a compiler intrinsic. Apply the beverc compiler plugin to the module that calls it."
+    )
   }
 
   /**

@@ -26,7 +26,9 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.isString
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.getArrayElementType
+import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
+import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
@@ -98,6 +100,9 @@ class BevercTemplateCaptureExtension : IrGenerationExtension {
       expression.transformChildrenVoid(this)
       val callee = expression.symbol.owner
       if (callee.name.asString() == "shape" && callee.kotlinFqName == BevercNames.SHAPE_INTRINSIC) return shapeOf(expression)
+      if (callee.name.asString() == "supertypes" && callee.kotlinFqName == BevercNames.SUPERTYPES_FUNCTION) {
+        return supertypesByMirror(expression, callee)
+      }
       if (callee.name.asString() != "template" || callee.kotlinFqName != BevercNames.TEMPLATE_INTRINSIC) return expression
 
       val argument = expression.arguments.getOrNull(0)
@@ -134,6 +139,31 @@ class BevercTemplateCaptureExtension : IrGenerationExtension {
       }
       val data = captured.shapes[shapeClass] ?: return expression // already reported
       return buildDecodeCall(expression, decoders.shape, data)
+    }
+
+    /**
+     * `supertypes(X::class)` with `@Mirror("pkg.Foo") interface X`: rewritten to `supertypes("pkg.Foo")`. Calls of the
+     * other overloads are left alone.
+     */
+    private fun supertypesByMirror(expression: IrCall, callee: IrSimpleFunction): IrExpression {
+      val argument = callee.parameters.indexOfFirst { it.name.asString() == "mirror" }
+      if (argument < 0) return expression
+      val mirror = ((expression.arguments.getOrNull(argument) as? IrClassReference)?.symbol as? IrClassSymbol)
+      val name = mirror?.owner?.mirrorTarget()?.takeIf { it.isNotEmpty() }
+      if (name == null) {
+        context.diagnosticReporter.at(expression, file).report(BevercErrors.NOT_A_MIRROR_REFERENCE)
+        return expression
+      }
+      val byName = callee.parentAsClass.functions.singleOrNull { function ->
+        function.name == callee.name && function.parameters.any { it.name.asString() == "fqName" }
+      } ?: return expression
+      val start = expression.startOffset
+      val end = expression.endOffset
+      return IrCallImpl(start, end, expression.type, byName.symbol, typeArgumentsCount = 0).apply {
+        for (index in expression.arguments.indices) {
+          arguments[index] = if (index == argument) IrConstImpl.string(start, end, context.irBuiltIns.stringType, name) else expression.arguments[index]
+        }
+      }
     }
 
     /** `template { a: Int -> ... }`: captures the lambda itself; captured values are passed at runtime. */
