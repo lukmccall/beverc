@@ -601,7 +601,8 @@ Next to each test, the dumps show only what the plugin generated, not the test's
   bodies, and the user functions whose bodies were replaced. The plugin's top-level functions are generated into
   every compilation, so only tests marked `// DUMP_TOP_LEVEL_FUNCTIONS` include them.
 - `*.generated.txt` (capture tests): the model each `template(...)` and `shape(...)` call was replaced with,
-  decoded and indented.
+  decoded and rendered as Kotlin-like source: a template as the function or `template { }` lambda it was captured
+  from, a shape as the class it describes.
 
 To add a test, drop a `.kt` file into a `testData/box` or `testData/diagnostics` directory; the JUnit classes
 are regenerated on the next test run. `-PupdateTestData` rewrites the expected dumps from the actual output.

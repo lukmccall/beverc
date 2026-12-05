@@ -1,48 +1,21 @@
 // box(): decodeClassShape
-(shape 8 "CodecShape" CLASS PRIVATE false
-  ((typeParam "T" INVARIANT false ()))
-  ((named "com.example.Codec" (invariant (typeParam 0))))
-  ((ctor PUBLIC true ()))
-  (
-    (property "name" PUBLIC ABSTRACT true (class "kotlin/String") false)
-    (function "encode" PUBLIC ABSTRACT true false false false _
-      (
-        (param "value" (typeParam 0) false _ false false _)
-        (param "out" (class "java/lang/StringBuilder") false _ false false _))
-      (class "kotlin/Unit"))
-    (property "hits" PUBLIC ABSTRACT false (class "kotlin/Int") true)
-    (function "helper" PUBLIC OPEN false false false false _
-      (
-        (param "values"
-          (class "kotlin/Array" (out (typeParam 0)))
-          false
-          (typeParam 0)
-          false
-          false
-          _))
-      (class? "kotlin/collections/List" (invariant (typeParam 0))))
-    (function "native" PRIVATE FINAL false false false true _
-      (
-        (param "pointer" (class "kotlin/Long") false _ false false _)
-        (param "rest" (class "beverc/ParameterSplice") true _ false false _))
-      (typeParam 0))))
+private class CodecShape<T> : com.example.Codec<T> {
+  constructor() /* primary */
+  abstract override val name: String
+  abstract override fun encode(value: T, out: StringBuilder)
+  abstract var hits: Int
+  open fun helper(vararg values: T): List<T>?
+  private external fun native(pointer: Long, @Splice rest: ParameterSplice): T
+}
 
 // box(): decodeClassShape
-(shape 8 "HintShape" INTERFACE PUBLIC false
-  ((typeParam "M" INVARIANT false ()))
-  ()
-  ()
-  (
-    (function "module" PUBLIC ABSTRACT false false false false _ () (typeParam 0))
-    (property "self" PUBLIC ABSTRACT false (this) false)))
+interface HintShape<M> {
+  fun module(): M
+  val self: This
+}
 
 // box(): decodeClassShape
-(shape 8 "CompanionShape" CLASS PRIVATE false
-  ((typeParam "T" INVARIANT false ()))
-  ()
-  ((ctor PRIVATE true ((param "seed" (class "kotlin/Int") false _ false false _))))
-  (
-    (property "codec" PUBLIC ABSTRACT false
-      (named "com.example.Codec" (invariant (typeParam 0)))
-      false)))
-
+private class CompanionShape<T> {
+  private constructor(seed: Int) /* primary */
+  abstract val codec: com.example.Codec<T>
+}

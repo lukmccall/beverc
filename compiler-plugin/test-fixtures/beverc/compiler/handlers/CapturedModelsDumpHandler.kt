@@ -30,10 +30,13 @@ import org.jetbrains.kotlin.test.utils.withExtension
 /**
  * Dumps what the beverc plugin generated into `*.generated.txt`: the `beverc.internal.decode*(...)` calls it lowered
  * `template(...)` and `shape(...)` to, one per call site. The stock `DUMP_IR` prints the whole test file, with each
- * model as a single escaped string; here each model is decoded and rendered as an indented S-expression.
+ * model as a single escaped string; here each model is decoded and rendered as Kotlin-like source (see
+ * [KotlinLikeModelRenderer]):
  *
  *     // box(): decodeFunctionTemplate
- *     (template 8 "greeting" ...)
+ *     fun greeting(name: String): String {
+ *       return "Hello, ${'$'}{name}!"
+ *     }
  */
 class CapturedModelsDumpHandler(
   testServices: TestServices,
@@ -76,6 +79,7 @@ private val INTRINSICS_PACKAGE = FqName("beverc.internal")
 /** Each `beverc.internal.decode*` call in this file, rendered with the declaration it is in and its decoded model. */
 private fun IrFile.loweredIntrinsics(): List<String> = buildList {
   val owners = ArrayDeque<IrDeclarationWithName>()
+  val seen = HashSet<String>()
   acceptChildrenVoid(object : IrVisitorVoid() {
     override fun visitElement(element: IrElement) {
       // Lambdas and local variables are not owners: a call inside one is reported for the declaration around it.
@@ -85,26 +89,29 @@ private fun IrFile.loweredIntrinsics(): List<String> = buildList {
         else -> null
       }
       if (owner != null) owners.addLast(owner)
-      if (element is IrCall) element.renderIfLowered(owners.lastOrNull())?.let(::add)
+      if (element is IrCall) element.renderIfLowered(owners.lastOrNull(), seen)?.let(::add)
       element.acceptChildrenVoid(this)
       if (owner != null) owners.removeLast()
     }
   })
 }
 
-private fun IrCall.renderIfLowered(owner: IrDeclarationWithName?): String? {
+/** The call and its model; a model already in [seen] (the same template used twice) is not repeated. */
+private fun IrCall.renderIfLowered(owner: IrDeclarationWithName?, seen: MutableSet<String>): String? {
   val callee = symbol.owner
   if (callee.kotlinFqName.parent() != INTRINSICS_PACKAGE) return null
   val encoded = (arguments.last() as IrVararg).elements.joinToString("") { (it as IrConst).value as String }
-  val model = when (val name = callee.name.asString()) {
-    "decodeFunctionTemplate", "decodeLambdaTemplate" -> FunctionTemplate.decode(encoded).render()
-    "decodeClassShape" -> ClassShape.decode(encoded).render()
-    else -> error("Unknown beverc intrinsic: $name")
-  }
   // The values a template lambda captured, passed alongside its model.
   val captured = if (arguments.size > 1) "(captured = ${arguments.first()!!.dumpKotlinLike().trim()})" else ""
   val location = owner?.let { if (it is IrFunction) "${it.qualifiedName}()" else it.qualifiedName } ?: "<file>"
-  return "// $location: ${callee.name}$captured\n$model\n"
+  val header = "// $location: ${callee.name}$captured"
+  if (!seen.add(encoded)) return "$header\n// (the same model as above)\n"
+  val model = when (val name = callee.name.asString()) {
+    "decodeFunctionTemplate", "decodeLambdaTemplate" -> KotlinLikeModelRenderer.render(FunctionTemplate.decode(encoded))
+    "decodeClassShape" -> KotlinLikeModelRenderer.render(ClassShape.decode(encoded))
+    else -> error("Unknown beverc intrinsic: $name")
+  }
+  return "$header\n$model\n"
 }
 
 /** `Outer.Inner.name`: the names of the declarations around this one in its file, without the package. */
