@@ -1,0 +1,18 @@
+// box(): decodeFunctionTemplate
+(template 8 "greeting" false PUBLIC false false
+  ()
+  _
+  ((param "name" (class "kotlin/String") false _ false false _))
+  (class "kotlin/String")
+  (block
+    (
+      (return 0
+        (concat
+          (
+            (const STRING "Hello, " (class "kotlin/String"))
+            (get (param 0))
+            (const STRING "!" (class "kotlin/String")))
+          (class "kotlin/String"))))
+    (class "kotlin/Unit")
+    _))
+

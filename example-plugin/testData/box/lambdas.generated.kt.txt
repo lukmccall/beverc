@@ -1,0 +1,77 @@
+// FILE: main.kt
+package test
+
+@Greeter
+class Person {
+  fun greet(name: String = "stranger"): String {
+    return "Hello, " + name + "! I am " + "Person" + "."
+  }
+
+  fun introduce(): String {
+    return buildString(builderAction = local fun StringBuilder.<anonymous>() {
+      $this$buildString.append(p0 = <this>.toString()) /*~> Unit */
+      $this$buildString.append(p0 = " says hi") /*~> Unit */
+      repeat(times = 3, action = local fun <anonymous>(it: Int) {
+        $this$buildString.append(p0 = '!') /*~> Unit */
+      }
+)
+    }
+)
+  }
+
+  fun <T : Any?> replicate(item: T, times: Int): List<T> {
+    val result: ArrayList<T> = ArrayList<T>(p0 = times)
+    var i: Int = 0
+    while (less(arg0 = i, arg1 = times)) { // BLOCK
+      result.add(p0 = item) /*~> Unit */
+      { // BLOCK
+        val tmp_0: Int = i
+        i = tmp_0.inc()
+        tmp_0
+      } /*~> Unit */
+    }
+    return result
+  }
+
+  fun shout(text: String): String {
+    return "Person" + " says " + uppercase(/* <this> = text */)
+  }
+
+  fun tap(block: Function1<Person, Unit>): Person {
+    block.invoke(p1 = <this>)
+    return <this>
+  }
+
+  fun secret(): String {
+    return "redefined in " + "Person"
+  }
+}
+
+@AutoToString
+class Point {
+  override fun toString(): String {
+    return "Point" + "#" + <this>.hashCode()
+  }
+}
+
+@HashOrdered
+class Version : Comparable<Version> {
+  override operator fun compareTo(other: Version): Int {
+    return <this>.hashCode().compareTo(other = other.hashCode())
+  }
+}
+
+@Stub
+fun add(a: Int, b: Int): Int {
+  return a.plus(other = b)
+}
+
+@Stub
+fun addWithDefault(a: Int, b: Int = 10): Int {
+  return a.plus(other = b)
+}
+
+@Stub
+fun motto(): String {
+  return "stubbed " + "motto"
+}

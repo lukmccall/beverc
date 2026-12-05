@@ -1,0 +1,41 @@
+FILE: main.kt
+    @R|beverc/example/Described|() public final class Point : R|kotlin/Any|, R|beverc/example/Describable| {
+        private final class Describer : R|beverc/example/Describer<test/Point>| {
+            public final override val typeName: R|kotlin/String|
+                public get(): R|kotlin/String|
+
+            public final override fun describe(value: R|test/Point|): R|kotlin/String|
+
+            public constructor(): R|test/Point.Describer|
+
+        }
+
+        public final companion object Companion : R|kotlin/Any| {
+            public final val describer: R|beverc/example/Describer<test/Point>|
+                public get(): R|beverc/example/Describer<test/Point>|
+
+            private constructor(): R|test/Point.Companion| {
+                super<R|kotlin/Any|>()
+            }
+
+        }
+
+    }
+    @R|beverc/example/Described|() public final class Named : R|kotlin/Any|, R|beverc/example/Describable| {
+        public final companion object Companion : R|kotlin/Any| {
+            public final val describer: R|beverc/example/Describer<test/Named>|
+                public get(): R|beverc/example/Describer<test/Named>|
+
+        }
+
+        private final class Describer : R|beverc/example/Describer<test/Named>| {
+            public final override val typeName: R|kotlin/String|
+                public get(): R|kotlin/String|
+
+            public final override fun describe(value: R|test/Named|): R|kotlin/String|
+
+            public constructor(): R|test/Named.Describer|
+
+        }
+
+    }

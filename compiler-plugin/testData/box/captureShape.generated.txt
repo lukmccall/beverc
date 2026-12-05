@@ -1,0 +1,48 @@
+// box(): decodeClassShape
+(shape 8 "CodecShape" CLASS PRIVATE false
+  ((typeParam "T" INVARIANT false ()))
+  ((named "com.example.Codec" (invariant (typeParam 0))))
+  ((ctor PUBLIC true ()))
+  (
+    (property "name" PUBLIC ABSTRACT true (class "kotlin/String") false)
+    (function "encode" PUBLIC ABSTRACT true false false false _
+      (
+        (param "value" (typeParam 0) false _ false false _)
+        (param "out" (class "java/lang/StringBuilder") false _ false false _))
+      (class "kotlin/Unit"))
+    (property "hits" PUBLIC ABSTRACT false (class "kotlin/Int") true)
+    (function "helper" PUBLIC OPEN false false false false _
+      (
+        (param "values"
+          (class "kotlin/Array" (out (typeParam 0)))
+          false
+          (typeParam 0)
+          false
+          false
+          _))
+      (class? "kotlin/collections/List" (invariant (typeParam 0))))
+    (function "native" PRIVATE FINAL false false false true _
+      (
+        (param "pointer" (class "kotlin/Long") false _ false false _)
+        (param "rest" (class "beverc/ParameterSplice") true _ false false _))
+      (typeParam 0))))
+
+// box(): decodeClassShape
+(shape 8 "HintShape" INTERFACE PUBLIC false
+  ((typeParam "M" INVARIANT false ()))
+  ()
+  ()
+  (
+    (function "module" PUBLIC ABSTRACT false false false false _ () (typeParam 0))
+    (property "self" PUBLIC ABSTRACT false (this) false)))
+
+// box(): decodeClassShape
+(shape 8 "CompanionShape" CLASS PRIVATE false
+  ((typeParam "T" INVARIANT false ()))
+  ()
+  ((ctor PRIVATE true ((param "seed" (class "kotlin/Int") false _ false false _))))
+  (
+    (property "codec" PUBLIC ABSTRACT false
+      (named "com.example.Codec" (invariant (typeParam 0)))
+      false)))
+

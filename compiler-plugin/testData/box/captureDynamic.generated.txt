@@ -1,0 +1,98 @@
+// box(): decodeFunctionTemplate
+(template 8 "touch" false PUBLIC false false
+  ()
+  (this)
+  ((param "point" (named "com.example.Point") false _ false false _))
+  (class "kotlin/String")
+  (block
+    (
+      (dynamic SET_MEMBER
+        (const STRING "counter" (class "kotlin/String"))
+        (get receiver)
+        _
+        ()
+        (
+          (call
+            (callable "kotlin" "Int" "plus" FUNCTION "0|rkotlin/Int")
+            ()
+            (
+              (dynamic GET_MEMBER
+                (const STRING "counter" (class "kotlin/String"))
+                (get receiver)
+                _
+                ()
+                ()
+                (class "kotlin/Int"))
+              (dynamic CALL_MEMBER
+                (const STRING "bump" (class "kotlin/String"))
+                (get receiver)
+                _
+                ()
+                ((const INT "1" (class "kotlin/Int")))
+                (class "kotlin/Int")))
+            (class "kotlin/Int")
+            "PLUS"))
+        (class "kotlin/Unit"))
+      (var 1 "other"
+        (named "com.example.Point")
+        false
+        _
+        (typeOp CAST
+          (named "com.example.Point")
+          (dynamic NEW_INSTANCE
+            (const STRING "com.example.Point" (class "kotlin/String"))
+            _
+            _
+            ()
+            ((const INT "1" (class "kotlin/Int")))
+            (dynamic))
+          (named "com.example.Point")))
+      (return 0
+        (concat
+          (
+            (call
+              (callable "kotlin" "Int" "plus" FUNCTION "0|rkotlin/Int")
+              ()
+              (
+                (dynamic GET_MEMBER
+                  (const STRING "x" (class "kotlin/String"))
+                  (get (param 0))
+                  _
+                  ()
+                  ()
+                  (class "kotlin/Int"))
+                (dynamic GET_MEMBER
+                  (const STRING "x" (class "kotlin/String"))
+                  (get (local 1))
+                  _
+                  ()
+                  ()
+                  (class "kotlin/Int")))
+              (class "kotlin/Int")
+              "PLUS")
+            (const STRING " " (class "kotlin/String"))
+            (dynamic GET_MEMBER
+              (const STRING "label" (class "kotlin/String"))
+              (get receiver)
+              _
+              ()
+              ()
+              (class "kotlin/String"))
+            (const STRING " " (class "kotlin/String"))
+            (dynamic IS_INSTANCE
+              (const STRING "com.example.Base" (class "kotlin/String"))
+              (dynamic GET_OBJECT
+                (const STRING "com.example.Registry" (class "kotlin/String"))
+                _
+                _
+                ()
+                ()
+                (dynamic))
+              _
+              ()
+              ()
+              (class "kotlin/Boolean")))
+          (class "kotlin/String"))))
+    (class "kotlin/Unit")
+    _))
+

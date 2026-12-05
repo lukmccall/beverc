@@ -1,0 +1,28 @@
+// box(): decodeFunctionTemplate
+(template 8 "withTemporary" false PUBLIC false false
+  ()
+  _
+  ((param "x" (class "kotlin/Int") false _ false false _))
+  (class "kotlin/Int")
+  (block
+    (
+      (var 1 "sum"
+        (class "kotlin/Int")
+        false
+        "BEVERC_TEMPORARY"
+        (call
+          (callable "kotlin" "Int" "plus" FUNCTION "0|rkotlin/Int")
+          ()
+          ((get (param 0)) (const INT "1" (class "kotlin/Int")))
+          (class "kotlin/Int")
+          "PLUS"))
+      (return 0
+        (call
+          (callable "kotlin" "Int" "times" FUNCTION "0|rkotlin/Int")
+          ()
+          ((get (local 1)) (const INT "2" (class "kotlin/Int")))
+          (class "kotlin/Int")
+          "MUL")))
+    (class "kotlin/Unit")
+    _))
+

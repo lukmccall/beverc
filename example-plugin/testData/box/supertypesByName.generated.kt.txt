@@ -1,0 +1,10 @@
+// FILE: main.kt
+package test
+
+@Labeled
+class Already : Holder<Already>, Label {
+}
+
+@Labeled
+class Point : Holder<Point>, Label {
+}

@@ -1,0 +1,5 @@
+FILE: main.kt
+    @R|beverc/example/HashOrdered|() public final class Version : R|kotlin/Comparable<test/Version>| {
+        public final override operator fun compareTo(other: R|test/Version|): R|kotlin/Int|
+
+    }

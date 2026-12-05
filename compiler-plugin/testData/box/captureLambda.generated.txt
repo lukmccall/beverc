@@ -1,0 +1,54 @@
+// makeTemplate(): decodeLambdaTemplate(captured = arrayOf<Any?>(elements = [prefix, times]))
+(template 8 "lambda" true PUBLIC false false
+  ()
+  _
+  (
+    (param "self" (this) false _ false false _)
+    (param "other" (this) false _ false false _)
+    (param "prefix" (class "kotlin/String") true _ false false _)
+    (param "times" (class "kotlin/Int") true _ false false _))
+  (class "kotlin/String")
+  (block
+    (
+      (return 0
+        (call
+          (callable "kotlin" "String" "plus" FUNCTION "0|rkotlin/Any")
+          ()
+          (
+            (call
+              (callable "kotlin.text" _ "repeat" FUNCTION "0|ekotlin/CharSequence,rkotlin/Int")
+              ()
+              ((get (param 2)) (get (param 3)))
+              (class "kotlin/String")
+              _)
+            (call
+              (callable "kotlin" "Int" "compareTo" FUNCTION "0|rkotlin/Int")
+              ()
+              (
+                (call
+                  (callable "kotlin" "Any" "hashCode" FUNCTION "0|")
+                  ()
+                  ((typeOp IMPLICIT_CAST (class "kotlin/Any") (get (param 0)) (class "kotlin/Any")))
+                  (class "kotlin/Int")
+                  _)
+                (call
+                  (callable "kotlin" "Any" "hashCode" FUNCTION "0|")
+                  ()
+                  ((typeOp IMPLICIT_CAST (class "kotlin/Any") (get (param 1)) (class "kotlin/Any")))
+                  (class "kotlin/Int")
+                  _))
+              (class "kotlin/Int")
+              _))
+          (class "kotlin/String")
+          "PLUS")))
+    (class "kotlin/Unit")
+    _))
+
+// box(): decodeLambdaTemplate(captured = arrayOf<Any?>(elements = []))
+(template 8 "lambda" true PUBLIC false false
+  ()
+  _
+  ()
+  (class "kotlin/Int")
+  (block ((return 0 (const INT "42" (class "kotlin/Int")))) (class "kotlin/Unit") _))
+

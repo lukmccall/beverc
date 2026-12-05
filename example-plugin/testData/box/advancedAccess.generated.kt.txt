@@ -1,0 +1,76 @@
+// FILE: main.kt
+package test
+
+class Derived : Base {
+  fun dump(): String {
+    return buildString(builderAction = local fun StringBuilder.<anonymous>() {
+      { // BLOCK
+        val tmp_0: Derived = <this>
+        { // BLOCK
+          val name: String = "label"
+          val value: String = tmp_0.<get-label>()
+          when {
+            value is Int -> $this$buildString.append(p0 = name) /*!! StringBuilder */.append(p0 = ':') /*!! StringBuilder */.append(p0 = value /*as Int */.plus(other = 1)) /*!! StringBuilder */.append(p0 = ' ')
+            else -> $this$buildString.append(p0 = name) /*!! StringBuilder */.append(p0 = ' ')
+          } /*~> Unit */
+        }
+        { // BLOCK
+          val name: String = "id"
+          val value: Int = tmp_0.<get-id>()
+          when {
+            value is Int -> $this$buildString.append(p0 = name) /*!! StringBuilder */.append(p0 = ':') /*!! StringBuilder */.append(p0 = value.plus(other = 1)) /*!! StringBuilder */.append(p0 = ' ')
+            else -> $this$buildString.append(p0 = name) /*!! StringBuilder */.append(p0 = ' ')
+          } /*~> Unit */
+        }
+      }
+    }
+)
+  }
+}
+
+class Reporter {
+  fun dump(): String {
+    return buildString(builderAction = local fun StringBuilder.<anonymous>() {
+      { // BLOCK
+        val tmp_1: Reporter = <this>
+        { // BLOCK
+          val name: String = "name"
+          val value: String = tmp_1.<get-name>()
+          $this$buildString.append(p0 = name) /*!! StringBuilder */.append(p0 = '=') /*!! StringBuilder */.append(p0 = value) /*!! StringBuilder */.append(p0 = ';') /*~> Unit */
+        }
+        { // BLOCK
+          val name: String = "count"
+          val value: Int = tmp_1.<get-count>()
+          $this$buildString.append(p0 = name) /*!! StringBuilder */.append(p0 = '=') /*!! StringBuilder */.append(p0 = value) /*!! StringBuilder */.append(p0 = ';') /*~> Unit */
+        }
+        { // BLOCK
+          val name: String = "hidden"
+          val value: Boolean = tmp_1.<get-hidden>()
+          $this$buildString.append(p0 = name) /*!! StringBuilder */.append(p0 = '=') /*!! StringBuilder */.append(p0 = value) /*!! StringBuilder */.append(p0 = ';') /*~> Unit */
+        }
+      }
+    }
+)
+  }
+
+  fun format(): String {
+    val box: Box<String> = Box<String>(value = "v")
+    return with<Reporter, String>(receiver = <this>, block = local fun Reporter.<anonymous>(): String {
+      return $this$with.tag(/* <this> = "x" */).plus(other = $this$with.<get-doubled>(/* <this> = 4 */))
+    }
+).plus(other = " ").plus(other = box.describe(suffix = "?")).plus(other = " ").plus(other = box.map<Int>(transform = local fun <anonymous>(it: String): Int {
+      return it.<get-length>().plus(other = 1)
+    }
+).<get-value>())
+  }
+
+  fun report(): String {
+    val box: Box<Int> = Box<Int>(value = 21)
+    val doubled: Box<Int> = box.map<Int>(transform = local fun <anonymous>(v: Int): Int {
+      return v.times(other = 2)
+    }
+)
+    val wrapped: Box<String> = wrap<String>(value = "w")
+    return joinToString<Any>(/* <this> = listOf<Any>(elements = [doubled.<get-value>(), box.describe(), box.describe(suffix = "?"), shout(/* <this> = "hi" */), shout(/* <this> = "hi", */ times = 3), <get-doubleLength>(/* <this> = "abc" */), <this>.tag(/* <this> = "x" */), <this>.<get-doubled>(/* <this> = 5 */), wrapped.<get-value>()]), */ separator = " ")
+  }
+}

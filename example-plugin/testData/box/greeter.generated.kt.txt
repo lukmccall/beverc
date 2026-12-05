@@ -1,0 +1,178 @@
+// FILE: main.kt
+package test
+
+@Greeter
+class Person {
+  fun greet(name: String = "stranger"): String {
+    return "Hello, " + name + "! I am " + "Person" + "."
+  }
+
+  fun introduce(): String {
+    return buildString(builderAction = local fun StringBuilder.<anonymous>() {
+      $this$buildString.append(p0 = <this>.toString()) /*~> Unit */
+      $this$buildString.append(p0 = " says hi") /*~> Unit */
+      repeat(times = 3, action = local fun <anonymous>(it: Int) {
+        $this$buildString.append(p0 = '!') /*~> Unit */
+      }
+)
+    }
+)
+  }
+
+  fun <T : Any?> replicate(item: T, times: Int): List<T> {
+    val result: ArrayList<T> = ArrayList<T>(p0 = times)
+    var i: Int = 0
+    while (less(arg0 = i, arg1 = times)) { // BLOCK
+      result.add(p0 = item) /*~> Unit */
+      { // BLOCK
+        val tmp_0: Int = i
+        i = tmp_0.inc()
+        tmp_0
+      } /*~> Unit */
+    }
+    return result
+  }
+
+  fun shout(text: String): String {
+    return "Person" + " says " + uppercase(/* <this> = text */)
+  }
+
+  fun tap(block: Function1<Person, Unit>): Person {
+    block.invoke(p1 = <this>)
+    return <this>
+  }
+}
+
+@Greeter
+object Robot {
+  fun greet(name: String = "stranger"): String {
+    return "Hello, " + name + "! I am " + "Robot" + "."
+  }
+
+  fun introduce(): String {
+    return buildString(builderAction = local fun StringBuilder.<anonymous>() {
+      $this$buildString.append(p0 = <this>.toString()) /*~> Unit */
+      $this$buildString.append(p0 = " says hi") /*~> Unit */
+      repeat(times = 3, action = local fun <anonymous>(it: Int) {
+        $this$buildString.append(p0 = '!') /*~> Unit */
+      }
+)
+    }
+)
+  }
+
+  fun <T : Any?> replicate(item: T, times: Int): List<T> {
+    val result: ArrayList<T> = ArrayList<T>(p0 = times)
+    var i: Int = 0
+    while (less(arg0 = i, arg1 = times)) { // BLOCK
+      result.add(p0 = item) /*~> Unit */
+      { // BLOCK
+        val tmp_1: Int = i
+        i = tmp_1.inc()
+        tmp_1
+      } /*~> Unit */
+    }
+    return result
+  }
+
+  fun shout(text: String): String {
+    return "Robot" + " says " + uppercase(/* <this> = text */)
+  }
+
+  fun tap(block: Function1<Robot, Unit>): Robot {
+    block.invoke(p1 = <this>)
+    return <this>
+  }
+}
+
+// FILE: BevercGenerated.kt
+package beverc.example.generated
+
+fun fizzBuzz(n: Int): List<String> {
+  return map<Int, String>(/* <this> = 1.rangeTo(other = n), */ transform = local fun <anonymous>(it: Int): String {
+    return when {
+      EQEQ(arg0 = it.rem(other = 15), arg1 = 0) -> "FizzBuzz"
+      EQEQ(arg0 = it.rem(other = 3), arg1 = 0) -> "Fizz"
+      EQEQ(arg0 = it.rem(other = 5), arg1 = 0) -> "Buzz"
+      else -> it.toString()
+    }
+  }
+)
+}
+
+fun platformInfo(): String {
+  val out: PrintStream? = #out
+  val type: KClass<String> = String::class
+  return EQEQ(arg0 = out, arg1 = null).not() + ":" + <get-java><String>(/* <this> = type */).getName()
+}
+
+fun String.shout(): String? {
+  return try { // BLOCK
+    when {
+      isEmpty(/* <this> = <this> */) -> null
+      else -> uppercase(/* <this> = <this> */).plus(other = "!!!")
+    }
+  }
+  catch (e: IllegalStateException){ // BLOCK
+    null
+  }
+}
+
+fun summarize(vararg words: String?): String {
+  val counts: MutableMap<Int, Int> = mutableMapOf<Int, Int>()
+  { // BLOCK
+    val tmp_0: Iterator<String?> = words.iterator()
+    while (tmp_0.hasNext()) { // BLOCK
+      val w: String? = tmp_0.next()
+      { // BLOCK
+        val length: Int = { // BLOCK
+          val tmp_1: Int? = { // BLOCK
+            val tmp_2: String? = w
+            when {
+              EQEQ(arg0 = tmp_2, arg1 = null) -> null
+              else -> tmp_2 /*as String */.<get-length>()
+            }
+          }
+          when {
+            EQEQ(arg0 = tmp_1, arg1 = null) -> -1
+            else -> tmp_1
+          }
+        }
+        set<Int, Int>(/* <this> = counts, */ key = length, value = { // BLOCK
+          val tmp_3: Int? = counts.get(key = length)
+          when {
+            EQEQ(arg0 = tmp_3, arg1 = null) -> 0
+            else -> tmp_3
+          }
+        }.plus(other = 1))
+      }
+    }
+  }
+  var attempts: Int = 0
+  do// COMPOSITE {
+  { // BLOCK
+    val tmp_4: Int = attempts
+    attempts = tmp_4.inc()
+    tmp_4
+  } /*~> Unit */
+  // }  while (less(arg0 = attempts, arg1 = 2))
+  val level: DeprecationLevel = { // BLOCK
+    val tmp_5: Int = words.<get-size>()
+    when {
+      EQEQ(arg0 = tmp_5, arg1 = 0) -> DeprecationLevel.HIDDEN
+      EQEQ(arg0 = tmp_5, arg1 = 1) -> DeprecationLevel.ERROR
+      else -> DeprecationLevel.WARNING
+    }
+  }
+  val any: Any = level
+  val isEnum: Boolean = any is Enum<*>
+  val total: Int = sumOf<String>(/* <this> = filterNotNull<String>(/* <this> = listOf<String?>(elements = [*words]) */), */ selector = local fun <anonymous>(it: String): Int {
+    return it.<get-length>()
+  }
+)
+  val totalLong: Long = sumOf<String>(/* <this> = filterNotNull<String>(/* <this> = listOf<String?>(elements = [*words]) */), */ selector = local fun <anonymous>(it: String): Long {
+    return it.<get-length>().toLong().times(other = 2L)
+  }
+)
+  return "counts=" + counts + " attempts=" + attempts + " level=" + level.<get-name>() + " enum=" + isEnum + " total=" + total + "/" + totalLong + " unit=" + Unit
+}

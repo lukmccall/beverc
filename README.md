@@ -585,8 +585,17 @@ and suspend or inline templates.
   name and by structure. `advancedAccess.kt` covers generic classes and members, extension members, default and
   named arguments, and `forEachProperty`. `functionRefs.kt` covers `FunctionRef`. `shapes.kt` covers a feature
   generated from shapes in FIR and filled by templates in IR, all through the DSL. `generatedDeclarations.kt`
-  covers top-level classes, `ir { }`, `where`, and siblings called exactly through `generatedSibling`. The `.fir.txt` and `.ir.txt` dumps show
-  exactly what was generated.
+  covers top-level classes, `ir { }`, `where`, and siblings called exactly through `generatedSibling`.
+
+Next to each test, the dumps show only what the plugin generated, not the test's own code:
+
+- `*.generated.fir.txt` (example plugin): the generated FIR declarations, and the user classes that hold them or
+  got supertypes added.
+- `*.generated.kt.txt` (example plugin): the generated IR as Kotlin-like source: generated members with their
+  bodies, and the user functions whose bodies were replaced. The plugin's top-level functions are generated into
+  every compilation, so only tests marked `// DUMP_TOP_LEVEL_FUNCTIONS` include them.
+- `*.generated.txt` (capture tests): the model each `template(...)` and `shape(...)` call was replaced with,
+  decoded and indented.
 
 To add a test, drop a `.kt` file into a `testData/box` or `testData/diagnostics` directory; the JUnit classes
 are regenerated on the next test run. `-PupdateTestData` rewrites the expected dumps from the actual output.

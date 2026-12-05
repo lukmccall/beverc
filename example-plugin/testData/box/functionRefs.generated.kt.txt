@@ -1,0 +1,16 @@
+// FILE: main.kt
+package test
+
+class Calculator {
+  @Forward
+  fun describe(label: String, value: Int): String {
+    record(what = "describe")
+    return <this>.describeImpl(label = label, value = value)
+  }
+
+  @Forward
+  fun scale(value: Int): Int {
+    record(what = "scale")
+    return <this>.scaleImpl(value = value)
+  }
+}
