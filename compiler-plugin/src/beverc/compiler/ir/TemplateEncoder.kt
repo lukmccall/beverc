@@ -285,9 +285,6 @@ class TemplateEncoder private constructor(private val function: IrSimpleFunction
     )
   }
 
-  /** `""` for an unnamed mirror (bound to the owner class), the class name for a named one, `null` otherwise. */
-  private fun IrClass.mirrorTarget(): String? = with(types) { mirrorTarget() }
-
   /** Member access on a `@Mirror` interface: resolved by name in the target compilation. */
   private fun mirrorAccess(e: IrCall, target: IrSimpleFunction): TExpr? {
     val property = target.correspondingPropertySymbol?.owner

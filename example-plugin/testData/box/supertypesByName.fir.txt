@@ -1,0 +1,89 @@
+FILE: api.kt
+    package beverc.example
+
+    public final annotation class Labeled : R|kotlin/Annotation| {
+        public constructor(): R|beverc/example/Labeled| {
+            super<R|kotlin/Any|>()
+        }
+
+    }
+    public abstract interface Label : R|kotlin/Any| {
+    }
+    public abstract interface Holder<T> : R|kotlin/Any| {
+    }
+FILE: main.kt
+    package test
+
+    @R|beverc/example/Labeled|() public final class Point : R|kotlin/Any|, R|beverc/example/Label|, R|beverc/example/Holder<test/Point>| {
+        public constructor(x: R|kotlin/Int|): R|test/Point| {
+            super<R|kotlin/Any|>()
+        }
+
+        public final val x: R|kotlin/Int| = R|<local>/x|
+            public get(): R|kotlin/Int|
+
+    }
+    @R|beverc/example/Labeled|() public final class Already : R|beverc/example/Label|, R|beverc/example/Holder<test/Already>| {
+        public constructor(): R|test/Already| {
+            super<R|kotlin/Any|>()
+        }
+
+    }
+    public final fun asLabel(value: R|test/Point|): R|beverc/example/Label| {
+        ^asLabel R|<local>/value|
+    }
+    public final fun asHolder(value: R|test/Point|): R|beverc/example/Holder<test/Point>| {
+        ^asHolder R|<local>/value|
+    }
+    public final fun box(): R|kotlin/String| {
+        lval failures: R|kotlin/collections/List<kotlin/String>| = R|kotlin/collections/listOfNotNull|<R|kotlin/String|>(vararg(when () {
+            (R|test/asLabel|(R|test/Point.Point|(Int(1))) is R|beverc/example/Label|) ->  {
+                Null(null)
+            }
+            else ->  {
+                String(Point is not a Label)
+            }
+        }
+        , when () {
+            (R|test/asHolder|(R|test/Point.Point|(Int(1))) is R|beverc/example/Holder<*>|) ->  {
+                Null(null)
+            }
+            else ->  {
+                String(Point is not a Holder)
+            }
+        }
+        , when () {
+            (R|test/Already.Already|() is R|beverc/example/Holder<*>|) ->  {
+                Null(null)
+            }
+            else ->  {
+                String(Already is not a Holder)
+            }
+        }
+        , when () {
+            (R|test/Already.Already|() is R|beverc/example/Label|) ->  {
+                Null(null)
+            }
+            else ->  {
+                String(Already is not a Label)
+            }
+        }
+        ))
+        ^box when () {
+            R|<local>/failures|.R|SubstitutionOverride<kotlin/collections/List.isEmpty: R|kotlin/Boolean|>|() ->  {
+                String(OK)
+            }
+            else ->  {
+                R|<local>/failures|.R|kotlin/collections/joinToString|<R|kotlin/String|>(String(
+))
+            }
+        }
+
+    }
+FILE: beverc/example/generated/BevercGenerated.kt
+    package beverc.example.generated
+
+    public final fun fizzBuzz(n: R|kotlin/Int|): R|kotlin/collections/List<kotlin/String>|
+    public final fun R|kotlin/String|.shout(): R|kotlin/String?|
+    public final fun summarize(vararg words: R|kotlin/Array<out kotlin/String?>|): R|kotlin/String|
+    public final fun platformInfo(): R|kotlin/String|

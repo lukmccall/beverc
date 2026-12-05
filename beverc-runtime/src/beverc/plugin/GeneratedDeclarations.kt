@@ -6,6 +6,12 @@ import beverc.fir.bind
 import beverc.model.ClassShape
 import beverc.model.FunctionTemplate
 import beverc.model.MemberShape
+import beverc.model.TClassKind
+import beverc.model.TType
+import beverc.model.TTypeArgument
+import beverc.model.TTypeParameter
+import beverc.model.TVariance
+import beverc.model.TVisibility
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.fir.FirSession
@@ -158,8 +164,32 @@ internal sealed class ClassSpec(
 }
 
 /** Supertypes added to every selected class. */
-internal class SupertypeSpec(val shape: ClassShape, private val typeArguments: MemberContext.() -> List<ConeKotlinType>) {
-  fun bind(context: MemberContext): BoundShape = shape.bind(*context.typeArguments().toTypedArray())
+internal class SupertypeSpec private constructor(private val binder: (MemberContext) -> BoundShape) {
+  constructor(shape: ClassShape, typeArguments: MemberContext.() -> List<ConeKotlinType>) :
+    this({ context -> shape.bind(*context.typeArguments().toTypedArray()) })
+
+  fun bind(context: MemberContext): BoundShape = binder(context)
+
+  companion object {
+    /**
+     * An existing class, named by [fqName] and resolved in the target compilation. There is no shape to bind, so
+     * one is synthesized per use: an interface whose only supertype is the class, with one type parameter per
+     * type argument.
+     */
+    fun named(fqName: String, typeArguments: MemberContext.() -> List<ConeKotlinType>) = SupertypeSpec { context ->
+      val arguments = context.typeArguments()
+      val parameters = arguments.indices.map { TTypeParameter("T$it", TVariance.INVARIANT, isReified = false, bounds = emptyList()) }
+      val supertype = TType.Named(
+        fqName,
+        arguments.indices.map { TTypeArgument.Projection(TVariance.INVARIANT, TType.TypeParameter(it, isNullable = false)) },
+        isNullable = false,
+      )
+      ClassShape(
+        name = fqName, kind = TClassKind.INTERFACE, visibility = TVisibility.PUBLIC, isOpen = false,
+        typeParameters = parameters, supertypes = listOf(supertype), constructors = emptyList(), members = emptyList(),
+      ).bind(*arguments.toTypedArray())
+    }
+  }
 }
 
 /** A member generated next to every selected function, from the shape function [member]. */

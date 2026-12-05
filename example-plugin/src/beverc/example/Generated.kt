@@ -2,6 +2,7 @@ package beverc.example
 
 import beverc.Dynamic
 import beverc.ParameterSplice
+import beverc.Mirror
 import beverc.Shape
 import beverc.This
 import beverc.callMember
@@ -28,6 +29,10 @@ import org.jetbrains.kotlin.ir.util.functions
  *    functions share its name.
  */
 
+/** A named mirror used as a supertype by class literal: `supertypes(LabelMirror::class)`. */
+@Mirror("beverc.example.Label")
+internal interface LabelMirror
+
 /** The object generated for each registered class: public, like the shape. Member bodies are ignored (filled in IR). */
 @Shape
 object RegistrationShape {
@@ -45,6 +50,12 @@ internal object SiblingKey : GeneratedDeclarationKey() {
 }
 
 val GeneratedFeature = bevercPlugin {
+  // An existing class as a supertype by name: no shape, no mirror. The second one gets the class itself as type argument.
+  classesAnnotatedWith("beverc.example.Labeled", where = { it.isClass && !it.isGeneric }) {
+    supertypes(LabelMirror::class)
+    supertypes("beverc.example.Holder") { listOf(ownerType) }
+  }
+
   classesAnnotatedWith("beverc.example.Registered", where = { !it.isGeneric }) {
     topLevelClass("beverc.generated", { "${it.simpleName}Info" }, shape(RegistrationShape::class)) {
       property("typeName") {
