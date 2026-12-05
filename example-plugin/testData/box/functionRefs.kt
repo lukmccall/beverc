@@ -1,14 +1,14 @@
 // End-to-end: the plugin hands exact functions to a template (FunctionRef), so nothing is resolved by name.
 
 // FILE: annotations.kt
-package boberc.example
+package beverc.example
 
 annotation class Forward
 
 // FILE: main.kt
 package test
 
-import boberc.example.Forward
+import beverc.example.Forward
 
 val recorded = mutableListOf<String>()
 

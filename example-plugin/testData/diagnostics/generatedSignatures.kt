@@ -3,14 +3,14 @@
 // Generated declarations are visible to (and type-checked by) the frontend.
 
 // FILE: Greeter.kt
-package boberc.example
+package beverc.example
 
 annotation class Greeter
 
 // FILE: main.kt
 package test
 
-import boberc.example.Greeter
+import beverc.example.Greeter
 
 @Greeter
 class Person

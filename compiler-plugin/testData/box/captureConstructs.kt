@@ -1,7 +1,7 @@
 // Captures a template that uses many language constructs and checks the model survives an encode/decode round trip.
-import boberc.*
-import boberc.model.FunctionTemplate
-import boberc.model.TType
+import beverc.*
+import beverc.model.FunctionTemplate
+import beverc.model.TType
 
 @Template
 fun <T : Comparable<T>> This.kitchenSink(

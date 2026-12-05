@@ -1,8 +1,8 @@
 FILE: annotations.kt
-    package boberc.example
+    package beverc.example
 
     public final annotation class Forward : R|kotlin/Annotation| {
-        public constructor(): R|boberc/example/Forward| {
+        public constructor(): R|beverc/example/Forward| {
             super<R|kotlin/Any|>()
         }
 
@@ -23,7 +23,7 @@ FILE: main.kt
         public final val factor: R|kotlin/Int| = R|<local>/factor|
             public get(): R|kotlin/Int|
 
-        @R|boberc/example/Forward|() public final fun scale(value: R|kotlin/Int|): R|kotlin/Int| {
+        @R|beverc/example/Forward|() public final fun scale(value: R|kotlin/Int|): R|kotlin/Int| {
             ^scale R|kotlin/error|(String(replaced))
         }
 
@@ -31,7 +31,7 @@ FILE: main.kt
             ^scaleImpl R|<local>/value|.R|kotlin/Int.times|(this@R|test/Calculator|.R|test/Calculator.factor|)
         }
 
-        @R|boberc/example/Forward|() public final fun describe(label: R|kotlin/String|, value: R|kotlin/Int|): R|kotlin/String| {
+        @R|beverc/example/Forward|() public final fun describe(label: R|kotlin/String|, value: R|kotlin/Int|): R|kotlin/String| {
             ^describe R|kotlin/error|(String(replaced))
         }
 
@@ -65,8 +65,8 @@ FILE: main.kt
         }
 
     }
-FILE: boberc/example/generated/BobercGenerated.kt
-    package boberc.example.generated
+FILE: beverc/example/generated/BevercGenerated.kt
+    package beverc.example.generated
 
     public final fun fizzBuzz(n: R|kotlin/Int|): R|kotlin/collections/List<kotlin/String>|
     public final fun R|kotlin/String|.shout(): R|kotlin/String?|

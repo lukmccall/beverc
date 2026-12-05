@@ -5,7 +5,7 @@ plugins {
 }
 
 /*
- * A compiler plugin written with boberc. Its main source set is compiled *with the boberc compiler plugin*,
+ * A compiler plugin written with beverc. Its main source set is compiled *with the beverc compiler plugin*,
  * which turns `@Template` functions into template models embedded in this plugin's binary.
  */
 
@@ -33,12 +33,12 @@ idea {
 val testArtifacts: Configuration = configurations.create("testArtifact")
 
 dependencies {
-  // Apply boberc to the compilation of this plugin (the Gradle plugin in :gradle-plugin does the same).
+  // Apply beverc to the compilation of this plugin (the Gradle plugin in :gradle-plugin does the same).
   kotlinCompilerPluginClasspathMain(project(":compiler-plugin"))
 
   compileOnly(libs.kotlin.compiler)
   // In a published plugin this would be shaded into the plugin jar.
-  implementation(project(":boberc-runtime"))
+  implementation(project(":beverc-runtime"))
 
   testFixturesApi(libs.kotlin.test.junit5)
   testFixturesApi(libs.kotlin.test.framework)
@@ -86,7 +86,7 @@ val generateTests = tasks.register<JavaExec>("generateTests") {
     .withPropertyName("generatedTests")
 
   classpath = sourceSets.testFixtures.get().runtimeClasspath
-  mainClass.set("boberc.example.GenerateTestsKt")
+  mainClass.set("beverc.example.GenerateTestsKt")
   workingDir = rootDir
   args(
     listOf(

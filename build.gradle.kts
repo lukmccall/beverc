@@ -7,12 +7,12 @@ plugins {
 }
 
 allprojects {
-  group = "boberc"
+  group = "beverc"
   version = "0.1.0-SNAPSHOT"
 }
 
 subprojects {
-  // Emit Java 11 bytecode: compiler plugins built with boberc (and their users) may target JVM 11.
+  // Emit Java 11 bytecode: compiler plugins built with beverc (and their users) may target JVM 11.
   plugins.withId("org.jetbrains.kotlin.jvm") {
     extensions.configure<KotlinJvmProjectExtension> {
       compilerOptions {

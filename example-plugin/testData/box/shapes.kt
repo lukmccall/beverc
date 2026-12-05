@@ -2,7 +2,7 @@
 // bodies filled from templates.
 
 // FILE: api.kt
-package boberc.example
+package beverc.example
 
 annotation class Described
 
@@ -16,9 +16,9 @@ interface Describer<T> {
 // FILE: main.kt
 package test
 
-import boberc.example.Describable
-import boberc.example.Described
-import boberc.example.Describer
+import beverc.example.Describable
+import beverc.example.Described
+import beverc.example.Describer
 
 @Described
 class Point(val x: Int, val y: Int)

@@ -1,7 +1,7 @@
 // Mirrors and dynamic accesses are captured as late-bound (by-name) accesses.
-import boberc.*
-import boberc.model.TExpr
-import boberc.model.TType
+import beverc.*
+import beverc.model.TExpr
+import beverc.model.TType
 
 @Mirror
 interface HasCounter {

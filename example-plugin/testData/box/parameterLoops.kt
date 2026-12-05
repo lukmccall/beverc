@@ -2,7 +2,7 @@
 // inspected at compile time (forEachParameter / mapParameters / compile-time `if`).
 
 // FILE: annotations.kt
-package boberc.example
+package beverc.example
 
 annotation class Delegated
 annotation class Upper
@@ -10,8 +10,8 @@ annotation class Upper
 // FILE: main.kt
 package test
 
-import boberc.example.Delegated
-import boberc.example.Upper
+import beverc.example.Delegated
+import beverc.example.Upper
 
 class Service(val prefix: String) {
   val calls = mutableListOf<String>()

@@ -2,14 +2,14 @@
 // Members implemented by the plugin satisfy the frontend: no ABSTRACT_MEMBER_NOT_IMPLEMENTED for `Version`.
 
 // FILE: annotations.kt
-package boberc.example
+package beverc.example
 
 annotation class HashOrdered
 
 // FILE: main.kt
 package test
 
-import boberc.example.HashOrdered
+import beverc.example.HashOrdered
 
 @HashOrdered
 class Version(val number: Int) : Comparable<Version>

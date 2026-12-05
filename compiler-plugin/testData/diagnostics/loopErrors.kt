@@ -1,5 +1,5 @@
 // RUN_PIPELINE_TILL: FIR2IR
-import boberc.*
+import beverc.*
 
 @Template
 fun This.earlyReturn(): String = buildString {

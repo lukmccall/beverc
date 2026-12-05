@@ -1,8 +1,8 @@
 FILE: annotations.kt
-    package boberc.example
+    package beverc.example
 
     public final annotation class HashOrdered : R|kotlin/Annotation| {
-        public constructor(): R|boberc/example/HashOrdered| {
+        public constructor(): R|beverc/example/HashOrdered| {
             super<R|kotlin/Any|>()
         }
 
@@ -10,7 +10,7 @@ FILE: annotations.kt
 FILE: main.kt
     package test
 
-    @R|boberc/example/HashOrdered|() public final class Version : R|kotlin/Comparable<test/Version>| {
+    @R|beverc/example/HashOrdered|() public final class Version : R|kotlin/Comparable<test/Version>| {
         public constructor(number: R|kotlin/Int|): R|test/Version| {
             super<R|kotlin/Any|>()
         }
@@ -33,8 +33,8 @@ FILE: main.kt
     public final fun test(a: R|test/Version|, b: R|test/Version|): R|kotlin/Boolean| {
         ^test CMP(<, R|<local>/a|.R|test/Version.compareTo|(R|<local>/b|))
     }
-FILE: boberc/example/generated/BobercGenerated.kt
-    package boberc.example.generated
+FILE: beverc/example/generated/BevercGenerated.kt
+    package beverc.example.generated
 
     public final fun fizzBuzz(n: R|kotlin/Int|): R|kotlin/collections/List<kotlin/String>|
     public final fun R|kotlin/String|.shout(): R|kotlin/String?|

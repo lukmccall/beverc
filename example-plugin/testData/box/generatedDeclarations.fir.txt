@@ -1,14 +1,14 @@
 FILE: api.kt
-    package boberc.example
+    package beverc.example
 
     public final annotation class Registered : R|kotlin/Annotation| {
-        public constructor(): R|boberc/example/Registered| {
+        public constructor(): R|beverc/example/Registered| {
             super<R|kotlin/Any|>()
         }
 
     }
     public final annotation class WithSibling : R|kotlin/Annotation| {
-        public constructor(): R|boberc/example/WithSibling| {
+        public constructor(): R|beverc/example/WithSibling| {
             super<R|kotlin/Any|>()
         }
 
@@ -16,7 +16,7 @@ FILE: api.kt
 FILE: main.kt
     package test
 
-    @R|boberc/example/Registered|() public final class Point : R|kotlin/Any| {
+    @R|beverc/example/Registered|() public final class Point : R|kotlin/Any| {
         public constructor(): R|test/Point| {
             super<R|kotlin/Any|>()
         }
@@ -26,7 +26,7 @@ FILE: main.kt
         }
 
     }
-    @R|boberc/example/Registered|() public final class Box<T> : R|kotlin/Any| {
+    @R|beverc/example/Registered|() public final class Box<T> : R|kotlin/Any| {
         public constructor<T>(): R|test/Box<T>| {
             super<R|kotlin/Any|>()
         }
@@ -41,11 +41,11 @@ FILE: main.kt
             super<R|kotlin/Any|>()
         }
 
-        @R|boberc/example/WithSibling|() public final fun greet(name: R|kotlin/String|): R|kotlin/String| {
+        @R|beverc/example/WithSibling|() public final fun greet(name: R|kotlin/String|): R|kotlin/String| {
             ^greet String(not replaced)
         }
 
-        @R|boberc/example/WithSibling|() public final fun greet(name: R|kotlin/String|, times: R|kotlin/Int|): R|kotlin/String| {
+        @R|beverc/example/WithSibling|() public final fun greet(name: R|kotlin/String|, times: R|kotlin/Int|): R|kotlin/String| {
             ^greet String(not replaced)
         }
 
@@ -66,7 +66,7 @@ FILE: main.kt
 
     }
     public final fun box(): R|kotlin/String| {
-        lval failures: R|kotlin/collections/List<kotlin/String>| = R|kotlin/collections/listOfNotNull|<R|kotlin/String|>(vararg(R|test/check|(Q|boberc/generated/PointInfo|.R|boberc/generated/PointInfo.typeName|, String(Point)), R|test/check|(R|test/Point.Point|().R|test/Point.registeredAs|(), String(registered as test.Point)), R|test/check|(R|test/Box.Box|<R|kotlin/Int|>().R|SubstitutionOverride<test/Box.registeredAs: R|kotlin/String|>|(), String(not registered)), R|test/check|(R|test/Greeter.Greeter|().R|test/Greeter.greet|(String(Ann)), String(Hello Ann (from 1))), R|test/check|(R|test/Greeter.Greeter|().R|test/Greeter.greet|(String(Ann), Int(2)), String(Hello Ann 2 (from 2))), R|test/check|(R|test/Greeter.Greeter|().R|test/Greeter.greet|(String(Hi), String(Bob)), String(Hi Bob (from 1)))))
+        lval failures: R|kotlin/collections/List<kotlin/String>| = R|kotlin/collections/listOfNotNull|<R|kotlin/String|>(vararg(R|test/check|(Q|beverc/generated/PointInfo|.R|beverc/generated/PointInfo.typeName|, String(Point)), R|test/check|(R|test/Point.Point|().R|test/Point.registeredAs|(), String(registered as test.Point)), R|test/check|(R|test/Box.Box|<R|kotlin/Int|>().R|SubstitutionOverride<test/Box.registeredAs: R|kotlin/String|>|(), String(not registered)), R|test/check|(R|test/Greeter.Greeter|().R|test/Greeter.greet|(String(Ann)), String(Hello Ann (from 1))), R|test/check|(R|test/Greeter.Greeter|().R|test/Greeter.greet|(String(Ann), Int(2)), String(Hello Ann 2 (from 2))), R|test/check|(R|test/Greeter.Greeter|().R|test/Greeter.greet|(String(Hi), String(Bob)), String(Hi Bob (from 1)))))
         ^box when () {
             R|<local>/failures|.R|SubstitutionOverride<kotlin/collections/List.isEmpty: R|kotlin/Boolean|>|() ->  {
                 String(OK)
@@ -78,20 +78,20 @@ FILE: main.kt
         }
 
     }
-FILE: boberc/generated/PointInfo.kt
-    package boberc.generated
+FILE: beverc/generated/PointInfo.kt
+    package beverc.generated
 
     public final object PointInfo : R|kotlin/Any| {
         public final val typeName: R|kotlin/String|
             public get(): R|kotlin/String|
 
-        private constructor(): R|boberc/generated/PointInfo| {
+        private constructor(): R|beverc/generated/PointInfo| {
             super<R|kotlin/Any|>()
         }
 
     }
-FILE: boberc/example/generated/BobercGenerated.kt
-    package boberc.example.generated
+FILE: beverc/example/generated/BevercGenerated.kt
+    package beverc.example.generated
 
     public final fun fizzBuzz(n: R|kotlin/Int|): R|kotlin/collections/List<kotlin/String>|
     public final fun R|kotlin/String|.shout(): R|kotlin/String?|

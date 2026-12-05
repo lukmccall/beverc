@@ -1,16 +1,16 @@
-# boberc — write Kotlin compiler plugins in plain Kotlin
+# beverc — write Kotlin compiler plugins in plain Kotlin
 
 Generating code in a K2 compiler plugin normally means building the **signature in FIR** (so user code can
 resolve it) and the **body in IR** by hand, with factories such as `IrCallImpl`, symbol lookups and offsets.
-boberc lets you write the code you want to generate as ordinary Kotlin instead:
+beverc lets you write the code you want to generate as ordinary Kotlin instead:
 
 ```kotlin
 @Template
 fun This.greet(@Splice className: String, name: String = "stranger"): String =
     "Hello, $name! I am $className."
 
-val ExamplePlugin = bobercPlugin {
-    classesAnnotatedWith("boberc.example.Greeter") {
+val ExamplePlugin = bevercPlugin {
+    classesAnnotatedWith("beverc.example.Greeter") {
         function(template(This::greet)) { mapOf("className" to className) }
     }
 }
@@ -34,7 +34,7 @@ createNestedClassFromShape(owner, CODEC, shape(CodecShape::class).bind(recordTyp
 ```
 
 Both real-world plugins in this workspace were ported: [expo-modules-v2-android][expo] and [kolibri][kolibri]. In
-each, *every* FIR declaration and IR body is now a boberc shape or template, and the output is byte-identical
+each, *every* FIR declaration and IR body is now a beverc shape or template, and the output is byte-identical
 to the hand-written plugin.
 
 > Status: proof of concept, built against Kotlin **2.4.20** (K2 only, JVM).
@@ -47,29 +47,29 @@ to the hand-written plugin.
  │ @Template fun This.greet(...)  │           │  FIR: createMemberFunctionFromTemplate()     │
  │ template(This::greet)          │──model──▶ │       -> signature, visible to resolution    │
  └────────────────────────────────┘ embedded  │  IR:  IrTemplates.generateBody()             │
-     compiled WITH boberc            in the   │       -> body rebuilt, symbols re-resolved   │
+     compiled WITH beverc            in the   │       -> body rebuilt, symbols re-resolved   │
      (:compiler-plugin)              plugin   └──────────────────────────────────────────────┘
-                                     binary          (:boberc-runtime, inside the plugin)
+                                     binary          (:beverc-runtime, inside the plugin)
 ```
 
-1. **Capture** (`:compiler-plugin`, the boberc compiler plugin). It runs while the *plugin author's* module
+1. **Capture** (`:compiler-plugin`, the beverc compiler plugin). It runs while the *plugin author's* module
    compiles. Once the code is fully resolved, it walks each `@Template` function's IR and encodes the
-   signature and body into a **template model** (`boberc.model`). Each `template(::f)` call is replaced by
+   signature and body into a **template model** (`beverc.model`). Each `template(::f)` call is replaced by
    `decodeFunctionTemplate("<encoded model>")`.
 2. **Symbolic references.** The model never holds compiler symbols. A call to `buildString` is stored as
    `callable kotlin.text/buildString` plus an overload signature; types are stored as class ids. That is what
    lets the model move from one compilation to another. Fake overrides are normalized to the real
    declaration.
-3. **Materialization** (`:boberc-runtime`, shipped inside the generated plugin). In the target compilation:
+3. **Materialization** (`:beverc-runtime`, shipped inside the generated plugin). In the target compilation:
    - **FIR:** the model's signature becomes a generated FIR function (`createMemberFunction` /
-     `createTopLevelFunction` from the FIR plugin API). The declaration is keyed with a `BobercTemplateKey` that
+     `createTopLevelFunction` from the FIR plugin API). The declaration is keyed with a `BevercTemplateKey` that
      carries the template and its splice values.
-   - **IR:** `BobercIrGenerationExtension` finds functions with that key and rebuilds the body IR, re-resolving
+   - **IR:** `BevercIrGenerationExtension` finds functions with that key and rebuilds the body IR, re-resolving
      every reference via `IrPluginContext.finderForBuiltins()`.
 
-**Shapes** (`@Shape` classes) go through the same pipeline. They are captured into a `boberc.model.ClassShape`
+**Shapes** (`@Shape` classes) go through the same pipeline. They are captured into a `beverc.model.ClassShape`
 (declarations and signatures, no bodies), `shape(X::class)` is lowered to `decodeClassShape(...)`, and the
-`boberc.fir` shape functions build the FIR declarations with the same FIR plugin API builders.
+`beverc.fir` shape functions build the FIR declarations with the same FIR plugin API builders.
 
 Because the template is captured from IR *after* full resolution, everything the frontend desugars comes along
 for free: `for` loops, string templates, `when` with a subject, elvis, safe calls, smart casts, implicit
@@ -77,7 +77,7 @@ coercions, default arguments and inferred type arguments.
 
 ## API
 
-### Writing templates (`boberc.*`)
+### Writing templates (`beverc.*`)
 
 | API | Meaning |
 | --- | --- |
@@ -118,7 +118,7 @@ A template is compiled in the plugin module, so it cannot reference the user's c
 template-only mechanisms let you access them anyway. Both are recorded *by name* and resolved when the template
 is applied to user code.
 
-**String-based access** (`boberc/Dynamic.kt`):
+**String-based access** (`beverc/Dynamic.kt`):
 
 ```kotlin
 // class X { val x = 10; private val secret = "s"; var counter = 0; fun twice(n: Int) = n * 2; fun toReplace() = ... }
@@ -283,7 +283,7 @@ Real plugins compute things: a type descriptor per parameter, a list of argument
 template receives such IR through **handles** it captures. Inside the template, a handle is used like a
 value:
 
-| Handle (create with `boberc.ir.*`) | Use in a template |
+| Handle (create with `beverc.ir.*`) | Use in a template |
 | --- | --- |
 | `exprRef(expression)` / `exprRef(parameterOrVariable)` | `ref.get<T>()` (a fresh copy per use), `ref.set(v)` |
 | `exprListRef(expressions)` | `*refs.spread<T>()` as arguments (also into a vararg), `refs.run()` as statements |
@@ -328,7 +328,7 @@ IrTemplates.setBody(define, statements + quotes.returning(template { -> jsName }
 ### Generating declarations from shapes (FIR)
 
 A `@Shape` class or interface is the plain-Kotlin description of declarations to generate in FIR. The shape says
-*what* they look like; the `bobercPlugin {}` DSL says *where* they go, and fills their bodies:
+*what* they look like; the `bevercPlugin {}` DSL says *where* they go, and fills their bodies:
 
 ```kotlin
 @Shape private interface DescribableShape : DescribableMirror               // supertypes to add
@@ -338,7 +338,7 @@ A `@Shape` class or interface is the plain-Kotlin description of declarations to
 }
 @Shape private abstract class CompanionShape<T> private constructor() { abstract val describer: DescriberMirror<T> }
 
-val DescribedFeature = bobercPlugin {
+val DescribedFeature = bevercPlugin {
     classesAnnotatedWith("my.Described", where = { it.isClass && !it.isGeneric }) {
         supertypes(shape(DescribableShape::class))
         nestedClass("Describer", shape(DescriberShape::class), DescribedKey, typeArguments = { listOf(ownerType) }) {
@@ -363,12 +363,12 @@ val DescribedFeature = bobercPlugin {
 - `where` filters the selected classes with a [`ClassInfo`](#selecting-and-querying-classes) check that runs in FIR
   and IR alike. `typeArguments` binds the shape's type parameters: `ownerType` is `Box<T>` (valid in the class's
   supertypes), `ownerStarProjectedType` is `Box<*>` (valid in nested, companion and top-level classes).
-- `key` is the origin of everything generated (default `BobercShapeKey`), so the plugin's own IR code can find it.
+- `key` is the origin of everything generated (default `BevercShapeKey`), so the plugin's own IR code can find it.
 - Bodies: `property(name)`, `function(name)` and `constructorBody` take templates; constructors without one call
   `super()` and the initializers. Members without a body are left for the plugin to fill, e.g. in `ir { }`.
-- A plugin with its own `FirExtensionRegistrar` registers `BobercDeclarationGenerator(session, plugin)` and
-  `BobercSupertypeGenerator(session, plugin)` itself (or subclasses, to keep existing names), and
-  `BobercIrGenerationExtension(plugin)` if it wants the bodies.
+- A plugin with its own `FirExtensionRegistrar` registers `BevercDeclarationGenerator(session, plugin)` and
+  `BevercSupertypeGenerator(session, plugin)` itself (or subclasses, to keep existing names), and
+  `BevercIrGenerationExtension(plugin)` if it wants the bodies.
 
 **Siblings.** `functionsAnnotatedWith(...) { sibling(shape, "member", key, typeArguments, parameters, name, body) }`
 generates a member next to every selected function: an overload by default. kolibri's whole FIR generator is
@@ -464,10 +464,10 @@ members, by name). `classesAnnotatedWith(..., where = { it.isClass && !it.isGene
 contexts can look up any class of the compilation by name: `MemberContext.findClass("…")` while generating,
 `BodyContext.findClass("…")` while replacing bodies.
 
-### Declaring a plugin (`boberc.plugin`)
+### Declaring a plugin (`beverc.plugin`)
 
 ```kotlin
-val plugin = bobercPlugin {
+val plugin = bevercPlugin {
     classesAnnotatedWith("my.Annotation") {
         // New members.
         function(template(This::greet), name = "greet") { mapOf("className" to className) } // splices per class
@@ -513,7 +513,7 @@ If you already have your own FIR extensions, use the pieces directly:
 - `FunctionTemplate.instantiate(name, splices)` returns a `TemplateInstance`, with splice values validated eagerly.
 - `FirExtension.createMemberFunctionFromTemplate(owner, instance, isOverride)` and
   `FirExtension.createTopLevelFunctionFromTemplate(packageFqName, instance)` build the FIR signatures.
-- Register `BobercIrGenerationExtension` to fill the bodies, or call `IrTemplates.generateBody(function, instance, context)`.
+- Register `BevercIrGenerationExtension` to fill the bodies, or call `IrTemplates.generateBody(function, instance, context)`.
 - `IrTemplates.replaceBody(function, instance, context)` redefines any IR function you select yourself.
 - `FunctionTemplate.render()` gives a readable dump of the model; `encode()` / `FunctionTemplate.decode()` serialize it.
   `ClassShape` has the same `render()`, `encode()` and `decode()`.
@@ -555,18 +555,18 @@ and suspend or inline templates.
 - Extension-function *types* in template signatures (`block: StringBuilder.() -> Unit`) lose their
   `@ExtensionFunctionType` attribute. Inside bodies they work.
 - Failures during materialization (e.g. a referenced library missing from the target classpath) currently
-  throw `BobercTemplateException` instead of reporting a diagnostic.
+  throw `BevercTemplateException` instead of reporting a diagnostic.
 - Generated code has no source positions (`UNDEFINED_OFFSET`).
-- A published plugin has to shade `boberc-runtime` into its jar.
+- A published plugin has to shade `beverc-runtime` into its jar.
 
 ## Modules
 
 | Module | What it is |
 | --- | --- |
-| [`:boberc-runtime`](boberc-runtime/src/boberc) | What plugin authors depend on: the template API, the template model and codec, the FIR/IR materializers and the `bobercPlugin {}` DSL. |
-| [`:compiler-plugin`](compiler-plugin/src/boberc/compiler) | The boberc compiler plugin: captures `@Template` functions and `@Shape` classes and lowers the `template()` / `shape()` intrinsics. |
-| [`:example-plugin`](example-plugin/src/boberc/example) | A compiler plugin written *with* boberc. Gradle applies boberc to its compilation via `kotlinCompilerPluginClasspathMain`. |
-| [`:gradle-plugin`](gradle-plugin/src/boberc/gradle) | Gradle plugin that applies boberc and adds `boberc-runtime` to a plugin author's project. |
+| [`:beverc-runtime`](beverc-runtime/src/beverc) | What plugin authors depend on: the template API, the template model and codec, the FIR/IR materializers and the `bevercPlugin {}` DSL. |
+| [`:compiler-plugin`](compiler-plugin/src/beverc/compiler) | The beverc compiler plugin: captures `@Template` functions and `@Shape` classes and lowers the `template()` / `shape()` intrinsics. |
+| [`:example-plugin`](example-plugin/src/beverc/example) | A compiler plugin written *with* beverc. Gradle applies beverc to its compilation via `kotlinCompilerPluginClasspathMain`. |
+| [`:gradle-plugin`](gradle-plugin/src/beverc/gradle) | Gradle plugin that applies beverc and adds `beverc-runtime` to a plugin author's project. |
 
 ## Tests
 
@@ -574,7 +574,7 @@ and suspend or inline templates.
 ./gradlew build
 ```
 
-- `boberc-runtime/test`: codec round trips, escaping, splice validation, format versioning.
+- `beverc-runtime/test`: codec round trips, escaping, splice validation, format versioning.
 - `compiler-plugin/testData`: capture tests (golden model rendering, many constructs with an encode/decode
   round trip, template lambdas with captured values, `temporary()`, shapes including `external` and
   `ParameterSplice`) and diagnostics for misuse. These run on the [Kotlin compiler test framework][test-framework].
@@ -592,5 +592,5 @@ To add a test, drop a `.kt` file into a `testData/box` or `testData/diagnostics`
 are regenerated on the next test run. `-PupdateTestData` rewrites the expected dumps from the actual output.
 
 [test-framework]: https://github.com/JetBrains/kotlin/blob/master/compiler/test-infrastructure/ReadMe.md
-[expo]: ../expo-modules-v2-android/compiler-plugin/boberc/README.md
-[kolibri]: ../kolibri/compiler-plugin/boberc/README.md
+[expo]: ../expo-modules-v2-android/compiler-plugin/beverc/README.md
+[kolibri]: ../kolibri/compiler-plugin/beverc/README.md

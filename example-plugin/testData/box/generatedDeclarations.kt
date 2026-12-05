@@ -1,9 +1,9 @@
-// End-to-end: declarations the bobercPlugin {} DSL generates from shapes: a top-level class per selected class
+// End-to-end: declarations the bevercPlugin {} DSL generates from shapes: a top-level class per selected class
 // (`topLevelClass`, filtered by `where`), an `ir { }` block, and a sibling per selected function that the original
 // calls exactly (`sibling` + `generatedSibling`).
 
 // FILE: api.kt
-package boberc.example
+package beverc.example
 
 annotation class Registered
 
@@ -12,9 +12,9 @@ annotation class WithSibling
 // FILE: main.kt
 package test
 
-import boberc.example.Registered
-import boberc.example.WithSibling
-import boberc.generated.PointInfo
+import beverc.example.Registered
+import beverc.example.WithSibling
+import beverc.generated.PointInfo
 
 @Registered
 class Point {

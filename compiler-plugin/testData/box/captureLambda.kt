@@ -1,7 +1,7 @@
 // Template lambdas: parameters come from the lambda, captured plugin values become pre-bound splices.
-import boberc.*
-import boberc.model.FunctionTemplate
-import boberc.model.TType
+import beverc.*
+import beverc.model.FunctionTemplate
+import beverc.model.TType
 
 fun makeTemplate(prefix: String, times: Int): FunctionTemplate =
   template { self: This, other: This -> prefix.repeat(times) + self.hashCode().compareTo(other.hashCode()) }

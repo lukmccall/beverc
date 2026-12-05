@@ -1,5 +1,5 @@
 // Captures @Shape classes and checks the rendered shape models.
-import boberc.*
+import beverc.*
 
 @Mirror("com.example.Codec")
 interface CodecMirror<T> {
@@ -53,7 +53,7 @@ private val EXPECTED_CODEC = """
     (function "native" PRIVATE FINAL false false false true _
       (
         (param "pointer" (class "kotlin/Long") false _ false false _)
-        (param "rest" (class "boberc/ParameterSplice") true _ false false _))
+        (param "rest" (class "beverc/ParameterSplice") true _ false false _))
       (typeParam 0))))
 """.trim()
 

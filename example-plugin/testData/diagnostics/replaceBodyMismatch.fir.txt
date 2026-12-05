@@ -1,8 +1,8 @@
 FILE: annotations.kt
-    package boberc.example
+    package beverc.example
 
     public final annotation class Stub : R|kotlin/Annotation| {
-        public constructor(): R|boberc/example/Stub| {
+        public constructor(): R|beverc/example/Stub| {
             super<R|kotlin/Any|>()
         }
 
@@ -10,14 +10,14 @@ FILE: annotations.kt
 FILE: main.kt
     package test
 
-    @R|boberc/example/Stub|() public final fun addStrings(a: R|kotlin/String|, b: R|kotlin/Int|): R|kotlin/Int| {
+    @R|beverc/example/Stub|() public final fun addStrings(a: R|kotlin/String|, b: R|kotlin/Int|): R|kotlin/Int| {
         ^addStrings Int(0)
     }
-    @R|boberc/example/Stub|() public final fun motto(times: R|kotlin/Int|): R|kotlin/String| {
+    @R|beverc/example/Stub|() public final fun motto(times: R|kotlin/Int|): R|kotlin/String| {
         ^motto String()
     }
-FILE: boberc/example/generated/BobercGenerated.kt
-    package boberc.example.generated
+FILE: beverc/example/generated/BevercGenerated.kt
+    package beverc.example.generated
 
     public final fun fizzBuzz(n: R|kotlin/Int|): R|kotlin/collections/List<kotlin/String>|
     public final fun R|kotlin/String|.shout(): R|kotlin/String?|

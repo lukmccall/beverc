@@ -2,14 +2,14 @@
 // A template that doesn't fit the user's function is reported on that function.
 
 // FILE: annotations.kt
-package boberc.example
+package beverc.example
 
 annotation class Stub
 
 // FILE: main.kt
 package test
 
-import boberc.example.Stub
+import beverc.example.Stub
 
 // Gets `{ a: Int, b: Int -> a + b }`, but `a` is a String.
 <!TEMPLATE_NOT_APPLICABLE!>@Stub

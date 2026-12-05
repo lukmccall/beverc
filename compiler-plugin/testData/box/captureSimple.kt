@@ -1,6 +1,6 @@
 // Captures a trivial template and checks the rendered model.
-import boberc.*
-import boberc.model.FunctionTemplate
+import beverc.*
+import beverc.model.FunctionTemplate
 
 @Template
 fun greeting(name: String): String = "Hello, $name!"

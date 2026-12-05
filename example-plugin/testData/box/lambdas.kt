@@ -1,7 +1,7 @@
 // End-to-end: template lambdas used to implement inherited members and to redefine existing functions.
 
 // FILE: annotations.kt
-package boberc.example
+package beverc.example
 
 annotation class Greeter
 annotation class AutoToString
@@ -11,7 +11,7 @@ annotation class Stub
 // FILE: main.kt
 package test
 
-import boberc.example.*
+import beverc.example.*
 
 @Greeter
 class Person(val name: String) {

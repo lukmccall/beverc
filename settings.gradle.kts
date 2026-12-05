@@ -11,13 +11,13 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "boberc"
+rootProject.name = "beverc"
 
 // Library used by plugin authors: template API, template model, FIR/IR materializers.
-include("boberc-runtime")
-// The boberc compiler plugin itself: turns `@Template` Kotlin code into template models.
+include("beverc-runtime")
+// The beverc compiler plugin itself: turns `@Template` Kotlin code into template models.
 include("compiler-plugin")
-// A sample compiler plugin written with boberc (end-to-end proof of the approach).
+// A sample compiler plugin written with beverc (end-to-end proof of the approach).
 include("example-plugin")
-// Gradle plugin applying boberc to a plugin author's project.
+// Gradle plugin applying beverc to a plugin author's project.
 include("gradle-plugin")

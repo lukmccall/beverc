@@ -1,5 +1,5 @@
 // `val x = temporary(...)` is captured as a compiler temporary.
-import boberc.*
+import beverc.*
 
 @Template
 fun withTemporary(x: Int): Int {
@@ -11,7 +11,7 @@ fun box(): String {
   if (withTemporary(1) != 4) return "Fail: temporary() must return its argument outside templates"
   val rendered = template(::withTemporary).render()
   return when {
-    "\"sum\"" !in rendered || "\"BOBERC_TEMPORARY\"" !in rendered -> "Fail, rendered:\n$rendered"
+    "\"sum\"" !in rendered || "\"BEVERC_TEMPORARY\"" !in rendered -> "Fail, rendered:\n$rendered"
     "temporary" in rendered -> "Fail: the temporary() call itself was captured:\n$rendered"
     else -> "OK"
   }

@@ -1,8 +1,8 @@
 FILE: api.kt
-    package boberc.example
+    package beverc.example
 
     public final annotation class Described : R|kotlin/Annotation| {
-        public constructor(): R|boberc/example/Described| {
+        public constructor(): R|beverc/example/Described| {
             super<R|kotlin/Any|>()
         }
 
@@ -19,7 +19,7 @@ FILE: api.kt
 FILE: main.kt
     package test
 
-    @R|boberc/example/Described|() public final class Point : R|kotlin/Any|, R|boberc/example/Describable| {
+    @R|beverc/example/Described|() public final class Point : R|kotlin/Any|, R|beverc/example/Describable| {
         public constructor(x: R|kotlin/Int|, y: R|kotlin/Int|): R|test/Point| {
             super<R|kotlin/Any|>()
         }
@@ -30,7 +30,7 @@ FILE: main.kt
         public final val y: R|kotlin/Int| = R|<local>/y|
             public get(): R|kotlin/Int|
 
-        private final class Describer : R|boberc/example/Describer<test/Point>| {
+        private final class Describer : R|beverc/example/Describer<test/Point>| {
             public final override val typeName: R|kotlin/String|
                 public get(): R|kotlin/String|
 
@@ -41,8 +41,8 @@ FILE: main.kt
         }
 
         public final companion object Companion : R|kotlin/Any| {
-            public final val describer: R|boberc/example/Describer<test/Point>|
-                public get(): R|boberc/example/Describer<test/Point>|
+            public final val describer: R|beverc/example/Describer<test/Point>|
+                public get(): R|beverc/example/Describer<test/Point>|
 
             private constructor(): R|test/Point.Companion| {
                 super<R|kotlin/Any|>()
@@ -51,7 +51,7 @@ FILE: main.kt
         }
 
     }
-    @R|boberc/example/Described|() public final class Named : R|kotlin/Any|, R|boberc/example/Describable| {
+    @R|beverc/example/Described|() public final class Named : R|kotlin/Any|, R|beverc/example/Describable| {
         public constructor(name: R|kotlin/String|): R|test/Named| {
             super<R|kotlin/Any|>()
         }
@@ -67,12 +67,12 @@ FILE: main.kt
             public final val greeting: R|kotlin/String| = String(hi)
                 public get(): R|kotlin/String|
 
-            public final val describer: R|boberc/example/Describer<test/Named>|
-                public get(): R|boberc/example/Describer<test/Named>|
+            public final val describer: R|beverc/example/Describer<test/Named>|
+                public get(): R|beverc/example/Describer<test/Named>|
 
         }
 
-        private final class Describer : R|boberc/example/Describer<test/Named>| {
+        private final class Describer : R|beverc/example/Describer<test/Named>| {
             public final override val typeName: R|kotlin/String|
                 public get(): R|kotlin/String|
 
@@ -83,7 +83,7 @@ FILE: main.kt
         }
 
     }
-    public final fun asDescribable(value: R|test/Point|): R|boberc/example/Describable| {
+    public final fun asDescribable(value: R|test/Point|): R|beverc/example/Describable| {
         ^asDescribable R|<local>/value|
     }
     private final fun check(actual: R|kotlin/Any?|, expected: R|kotlin/Any?|): R|kotlin/String?| {
@@ -98,8 +98,8 @@ FILE: main.kt
 
     }
     public final fun box(): R|kotlin/String| {
-        lval pointDescriber: R|boberc/example/Describer<test/Point>| = Q|test/Point|.R|test/Point.Companion.describer|
-        lval failures: R|kotlin/collections/List<kotlin/String>| = R|kotlin/collections/listOfNotNull|<R|kotlin/String|>(vararg(R|test/check|((R|test/asDescribable|(R|test/Point.Point|(Int(1), Int(2))) is R|boberc/example/Describable|), Boolean(true)), R|test/check|(R|<local>/pointDescriber|.R|SubstitutionOverride<boberc/example/Describer.typeName: R|kotlin/String|>|, String(Point)), R|test/check|(R|<local>/pointDescriber|.R|SubstitutionOverride<boberc/example/Describer.describe: R|kotlin/String|>|(R|test/Point.Point|(Int(1), Int(2))), String(Point(x=1, y=2))), R|test/check|(Q|test/Named|.R|test/Named.Companion.describer|.R|SubstitutionOverride<boberc/example/Describer.describe: R|kotlin/String|>|(R|test/Named.Named|(String(Ann))), String(Named(name=Ann))), R|test/check|(Q|test/Named|.R|test/Named.Companion.greeting|, String(hi)), R|test/check|(===(Q|test/Point|.R|test/Point.Companion.describer|, Q|test/Point|.R|test/Point.Companion.describer|), Boolean(true))))
+        lval pointDescriber: R|beverc/example/Describer<test/Point>| = Q|test/Point|.R|test/Point.Companion.describer|
+        lval failures: R|kotlin/collections/List<kotlin/String>| = R|kotlin/collections/listOfNotNull|<R|kotlin/String|>(vararg(R|test/check|((R|test/asDescribable|(R|test/Point.Point|(Int(1), Int(2))) is R|beverc/example/Describable|), Boolean(true)), R|test/check|(R|<local>/pointDescriber|.R|SubstitutionOverride<beverc/example/Describer.typeName: R|kotlin/String|>|, String(Point)), R|test/check|(R|<local>/pointDescriber|.R|SubstitutionOverride<beverc/example/Describer.describe: R|kotlin/String|>|(R|test/Point.Point|(Int(1), Int(2))), String(Point(x=1, y=2))), R|test/check|(Q|test/Named|.R|test/Named.Companion.describer|.R|SubstitutionOverride<beverc/example/Describer.describe: R|kotlin/String|>|(R|test/Named.Named|(String(Ann))), String(Named(name=Ann))), R|test/check|(Q|test/Named|.R|test/Named.Companion.greeting|, String(hi)), R|test/check|(===(Q|test/Point|.R|test/Point.Companion.describer|, Q|test/Point|.R|test/Point.Companion.describer|), Boolean(true))))
         ^box when () {
             R|<local>/failures|.R|SubstitutionOverride<kotlin/collections/List.isEmpty: R|kotlin/Boolean|>|() ->  {
                 String(OK)
@@ -111,8 +111,8 @@ FILE: main.kt
         }
 
     }
-FILE: boberc/example/generated/BobercGenerated.kt
-    package boberc.example.generated
+FILE: beverc/example/generated/BevercGenerated.kt
+    package beverc.example.generated
 
     public final fun fizzBuzz(n: R|kotlin/Int|): R|kotlin/collections/List<kotlin/String>|
     public final fun R|kotlin/String|.shout(): R|kotlin/String?|

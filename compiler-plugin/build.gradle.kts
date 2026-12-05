@@ -29,25 +29,25 @@ idea {
 
 val testArtifacts: Configuration = configurations.create("testArtifact")
 
-// boberc-runtime is needed on the classpath of code compiled in tests (the `template()` intrinsic, annotations).
-val bobercRuntime = configurations.dependencyScope("bobercRuntime") {
+// beverc-runtime is needed on the classpath of code compiled in tests (the `template()` intrinsic, annotations).
+val bevercRuntime = configurations.dependencyScope("bevercRuntime") {
   isTransitive = false
 }
-val bobercRuntimeClasspath = configurations.resolvable("bobercRuntimeClasspath") {
-  extendsFrom(bobercRuntime.get())
+val bevercRuntimeClasspath = configurations.resolvable("bevercRuntimeClasspath") {
+  extendsFrom(bevercRuntime.get())
 }
 
 dependencies {
   compileOnly(libs.kotlin.compiler)
   // The template model + codec (and the shared IR signature renderer) are used by the plugin itself.
-  implementation(project(":boberc-runtime"))
+  implementation(project(":beverc-runtime"))
 
   testFixturesApi(libs.kotlin.test.junit5)
   testFixturesApi(libs.kotlin.test.framework)
   testFixturesApi(libs.kotlin.compiler)
   testFixturesRuntimeOnly(libs.junit)
 
-  bobercRuntime(project(":boberc-runtime"))
+  bevercRuntime(project(":beverc-runtime"))
 
   // Dependencies required to run the internal test framework.
   testArtifacts(libs.kotlin.stdlib)
@@ -63,20 +63,20 @@ buildConfig {
     internalVisibility = true
   }
 
-  packageName("boberc.compiler")
-  buildConfigField("String", "KOTLIN_PLUGIN_ID", "\"boberc\"")
+  packageName("beverc.compiler")
+  buildConfigField("String", "KOTLIN_PLUGIN_ID", "\"beverc\"")
 }
 
 tasks.test {
   // ./gradlew test -PupdateTestData rewrites expected test data from the actual results.
   if (project.hasProperty("updateTestData")) systemProperty("kotlin.test.update.test.data", "true")
   dependsOn(testArtifacts)
-  dependsOn(bobercRuntimeClasspath)
+  dependsOn(bevercRuntimeClasspath)
 
   useJUnitPlatform()
   workingDir = rootDir
 
-  systemProperty("bobercRuntime.classpath", bobercRuntimeClasspath.get().asPath)
+  systemProperty("bevercRuntime.classpath", bevercRuntimeClasspath.get().asPath)
 
   // Properties required to run the internal test framework.
   setLibraryProperty("org.jetbrains.kotlin.test.kotlin-stdlib", "kotlin-stdlib")
@@ -98,7 +98,7 @@ kotlin {
 }
 
 tasks.compileKotlin {
-  compilerOptions.optIn.add("boberc.BobercInternalApi")
+  compilerOptions.optIn.add("beverc.BevercInternalApi")
 }
 
 val generateTests = tasks.register<JavaExec>("generateTests") {
@@ -109,7 +109,7 @@ val generateTests = tasks.register<JavaExec>("generateTests") {
     .withPropertyName("generatedTests")
 
   classpath = sourceSets.testFixtures.get().runtimeClasspath
-  mainClass.set("boberc.compiler.GenerateTestsKt")
+  mainClass.set("beverc.compiler.GenerateTestsKt")
   workingDir = rootDir
   args(
     listOf(

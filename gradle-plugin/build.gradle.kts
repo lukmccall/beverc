@@ -21,16 +21,16 @@ dependencies {
 }
 
 buildConfig {
-  packageName("boberc.gradle")
+  packageName("beverc.gradle")
 
-  buildConfigField("String", "KOTLIN_PLUGIN_ID", "\"boberc\"")
+  buildConfigField("String", "KOTLIN_PLUGIN_ID", "\"beverc\"")
 
   val pluginProject = project(":compiler-plugin")
   buildConfigField("String", "KOTLIN_PLUGIN_GROUP", "\"${pluginProject.group}\"")
   buildConfigField("String", "KOTLIN_PLUGIN_NAME", "\"${pluginProject.name}\"")
   buildConfigField("String", "KOTLIN_PLUGIN_VERSION", "\"${pluginProject.version}\"")
 
-  val runtimeProject = project(":boberc-runtime")
+  val runtimeProject = project(":beverc-runtime")
   buildConfigField(
     type = "String",
     name = "RUNTIME_LIBRARY_COORDINATES",
@@ -40,11 +40,11 @@ buildConfig {
 
 gradlePlugin {
   plugins {
-    create("Boberc") {
-      id = "boberc"
-      displayName = "boberc"
+    create("Beverc") {
+      id = "beverc"
+      displayName = "beverc"
       description = "Write Kotlin compiler plugins with plain Kotlin templates"
-      implementationClass = "boberc.gradle.BobercGradlePlugin"
+      implementationClass = "beverc.gradle.BevercGradlePlugin"
     }
   }
 }

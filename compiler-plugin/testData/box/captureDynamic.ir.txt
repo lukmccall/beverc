@@ -50,45 +50,45 @@ FILE fqName:<root> fileName:/captureDynamic.kt
         correspondingProperty: PROPERTY name:x visibility:public modality:ABSTRACT [val]
   FUN name:box visibility:public modality:FINAL returnType:kotlin.String
     BLOCK_BODY
-      VAR name:t type:boberc.model.FunctionTemplate [val]
-        CALL 'public final fun decodeFunctionTemplate (vararg parts: kotlin.String): boberc.model.FunctionTemplate declared in boberc.internal' type=boberc.model.FunctionTemplate origin=null
+      VAR name:t type:beverc.model.FunctionTemplate [val]
+        CALL 'public final fun decodeFunctionTemplate (vararg parts: kotlin.String): beverc.model.FunctionTemplate declared in beverc.internal' type=beverc.model.FunctionTemplate origin=null
           ARG parts: VARARG type=kotlin.Array<out kotlin.String> varargElementType=kotlin.String
             CONST String type=kotlin.String value="(template 8 \"touch\" false PUBLIC false false () (this) ((param \"point\" (named \"com.example.Point\") false _ false false _)) (class \"kotlin/String\") (block ((dynamic SET_MEMBER (const STRING \"counter\" (class \"kotlin/String\")) (get receiver) _ () ((call (callable \"kotlin\" \"Int\" \"plus\" FUNCTION \"0|rkotlin/Int\") () ((dynamic GET_MEMBER (const STRING \"counter\" (class \"kotlin/String\")) (get receiver) _ () () (class \"kotlin/Int\")) (dynamic CALL_MEMBER (const STRING \"bump\" (class \"kotlin/String\")) (get receiver) _ () ((const INT \"1\" (class \"kotlin/Int\"))) (class \"kotlin/Int\"))) (class \"kotlin/Int\") \"PLUS\")) (class \"kotlin/Unit\")) (var 1 \"other\" (named \"com.example.Point\") false _ (typeOp CAST (named \"com.example.Point\") (dynamic NEW_INSTANCE (const STRING \"com.example.Point\" (class \"kotlin/String\")) _ _ () ((const INT \"1\" (class \"kotlin/Int\"))) (dynamic)) (named \"com.example.Point\"))) (return 0 (concat ((call (callable \"kotlin\" \"Int\" \"plus\" FUNCTION \"0|rkotlin/Int\") () ((dynamic GET_MEMBER (const STRING \"x\" (class \"kotlin/String\")) (get (param 0)) _ () () (class \"kotlin/Int\")) (dynamic GET_MEMBER (const STRING \"x\" (class \"kotlin/String\")) (get (local 1)) _ () () (class \"kotlin/Int\"))) (class \"kotlin/Int\") \"PLUS\") (const STRING \" \" (class \"kotlin/String\")) (dynamic GET_MEMBER (const STRING \"label\" (class \"kotlin/String\")) (get receiver) _ () () (class \"kotlin/String\")) (const STRING \" \" (class \"kotlin/String\")) (dynamic IS_INSTANCE (const STRING \"com.example.Base\" (class \"kotlin/String\")) (dynamic GET_OBJECT (const STRING \"com.example.Registry\" (class \"kotlin/String\")) _ _ () () (dynamic)) _ () () (class \"kotlin/Boolean\"))) (class \"kotlin/String\")))) (class \"kotlin/Unit\") _))"
       WHEN type=kotlin.Unit origin=IF
         BRANCH
           if: CALL 'public final fun not (): kotlin.Boolean declared in kotlin.Boolean' type=kotlin.Boolean origin=EXCLEQ
             ARG <this>: CALL 'public final fun EQEQ (arg0: kotlin.Any?, arg1: kotlin.Any?): kotlin.Boolean declared in kotlin.internal.ir' type=kotlin.Boolean origin=EXCLEQ
-              ARG arg0: CALL 'public final fun <get-receiverType> (): boberc.model.TType? declared in boberc.model.FunctionTemplate' type=boberc.model.TType? origin=GET_PROPERTY
-                ARG <this>: GET_VAR 'val t: boberc.model.FunctionTemplate declared in <root>.box' type=boberc.model.FunctionTemplate origin=null
-              ARG arg1: CONSTRUCTOR_CALL 'public constructor <init> (isNullable: kotlin.Boolean) declared in boberc.model.TType.This' type=boberc.model.TType.This origin=null
+              ARG arg0: CALL 'public final fun <get-receiverType> (): beverc.model.TType? declared in beverc.model.FunctionTemplate' type=beverc.model.TType? origin=GET_PROPERTY
+                ARG <this>: GET_VAR 'val t: beverc.model.FunctionTemplate declared in <root>.box' type=beverc.model.FunctionTemplate origin=null
+              ARG arg1: CONSTRUCTOR_CALL 'public constructor <init> (isNullable: kotlin.Boolean) declared in beverc.model.TType.This' type=beverc.model.TType.This origin=null
                 ARG isNullable: CONST Boolean type=kotlin.Boolean value=false
           then: RETURN type=kotlin.Nothing from='public final fun box (): kotlin.String declared in <root>'
             STRING_CONCATENATION type=kotlin.String
               CONST String type=kotlin.String value="Fail: receiver "
-              CALL 'public final fun <get-receiverType> (): boberc.model.TType? declared in boberc.model.FunctionTemplate' type=boberc.model.TType? origin=GET_PROPERTY
-                ARG <this>: GET_VAR 'val t: boberc.model.FunctionTemplate declared in <root>.box' type=boberc.model.FunctionTemplate origin=null
+              CALL 'public final fun <get-receiverType> (): beverc.model.TType? declared in beverc.model.FunctionTemplate' type=beverc.model.TType? origin=GET_PROPERTY
+                ARG <this>: GET_VAR 'val t: beverc.model.FunctionTemplate declared in <root>.box' type=beverc.model.FunctionTemplate origin=null
       WHEN type=kotlin.Unit origin=IF
         BRANCH
           if: CALL 'public final fun not (): kotlin.Boolean declared in kotlin.Boolean' type=kotlin.Boolean origin=EXCLEQ
             ARG <this>: CALL 'public final fun EQEQ (arg0: kotlin.Any?, arg1: kotlin.Any?): kotlin.Boolean declared in kotlin.internal.ir' type=kotlin.Boolean origin=EXCLEQ
-              ARG arg0: CALL 'public final fun <get-type> (): boberc.model.TType declared in boberc.model.TParameter' type=boberc.model.TType origin=GET_PROPERTY
-                ARG <this>: CALL 'public final fun single <T> (<this>: kotlin.collections.List<T of kotlin.collections.single>): T of kotlin.collections.single declared in kotlin.collections' type=boberc.model.TParameter origin=null
-                  TYPE_ARG T: boberc.model.TParameter
-                  ARG <this>: CALL 'public final fun <get-regularParameters> (): kotlin.collections.List<boberc.model.TParameter> declared in boberc.model.FunctionTemplate' type=kotlin.collections.List<boberc.model.TParameter> origin=GET_PROPERTY
-                    ARG <this>: GET_VAR 'val t: boberc.model.FunctionTemplate declared in <root>.box' type=boberc.model.FunctionTemplate origin=null
-              ARG arg1: CONSTRUCTOR_CALL 'public constructor <init> (fqName: kotlin.String, arguments: kotlin.collections.List<boberc.model.TTypeArgument>, isNullable: kotlin.Boolean) declared in boberc.model.TType.Named' type=boberc.model.TType.Named origin=null
+              ARG arg0: CALL 'public final fun <get-type> (): beverc.model.TType declared in beverc.model.TParameter' type=beverc.model.TType origin=GET_PROPERTY
+                ARG <this>: CALL 'public final fun single <T> (<this>: kotlin.collections.List<T of kotlin.collections.single>): T of kotlin.collections.single declared in kotlin.collections' type=beverc.model.TParameter origin=null
+                  TYPE_ARG T: beverc.model.TParameter
+                  ARG <this>: CALL 'public final fun <get-regularParameters> (): kotlin.collections.List<beverc.model.TParameter> declared in beverc.model.FunctionTemplate' type=kotlin.collections.List<beverc.model.TParameter> origin=GET_PROPERTY
+                    ARG <this>: GET_VAR 'val t: beverc.model.FunctionTemplate declared in <root>.box' type=beverc.model.FunctionTemplate origin=null
+              ARG arg1: CONSTRUCTOR_CALL 'public constructor <init> (fqName: kotlin.String, arguments: kotlin.collections.List<beverc.model.TTypeArgument>, isNullable: kotlin.Boolean) declared in beverc.model.TType.Named' type=beverc.model.TType.Named origin=null
                 ARG fqName: CONST String type=kotlin.String value="com.example.Point"
-                ARG arguments: CALL 'public final fun emptyList <T> (): kotlin.collections.List<T of kotlin.collections.emptyList> declared in kotlin.collections' type=kotlin.collections.List<boberc.model.TTypeArgument> origin=null
-                  TYPE_ARG T: boberc.model.TTypeArgument
+                ARG arguments: CALL 'public final fun emptyList <T> (): kotlin.collections.List<T of kotlin.collections.emptyList> declared in kotlin.collections' type=kotlin.collections.List<beverc.model.TTypeArgument> origin=null
+                  TYPE_ARG T: beverc.model.TTypeArgument
                 ARG isNullable: CONST Boolean type=kotlin.Boolean value=false
           then: RETURN type=kotlin.Nothing from='public final fun box (): kotlin.String declared in <root>'
             CONST String type=kotlin.String value="Fail: param type"
       VAR name:rendered type:kotlin.String [val]
-        CALL 'public final fun render (): kotlin.String declared in boberc.model.FunctionTemplate' type=kotlin.String origin=null
-          ARG <this>: GET_VAR 'val t: boberc.model.FunctionTemplate declared in <root>.box' type=boberc.model.FunctionTemplate origin=null
+        CALL 'public final fun render (): kotlin.String declared in beverc.model.FunctionTemplate' type=kotlin.String origin=null
+          ARG <this>: GET_VAR 'val t: beverc.model.FunctionTemplate declared in <root>.box' type=beverc.model.FunctionTemplate origin=null
       VAR name:compact type:kotlin.String [val]
-        CALL 'public final fun encode (): kotlin.String declared in boberc.model.FunctionTemplate' type=kotlin.String origin=null
-          ARG <this>: GET_VAR 'val t: boberc.model.FunctionTemplate declared in <root>.box' type=boberc.model.FunctionTemplate origin=null
+        CALL 'public final fun encode (): kotlin.String declared in beverc.model.FunctionTemplate' type=kotlin.String origin=null
+          ARG <this>: GET_VAR 'val t: beverc.model.FunctionTemplate declared in <root>.box' type=beverc.model.FunctionTemplate origin=null
       VAR name:expected type:kotlin.collections.List<kotlin.String> [val]
         CALL 'public final fun listOf <T> (vararg elements: T of kotlin.collections.listOf): kotlin.collections.List<T of kotlin.collections.listOf> declared in kotlin.collections' type=kotlin.collections.List<kotlin.String> origin=null
           TYPE_ARG T: kotlin.String
@@ -160,7 +160,7 @@ FILE fqName:<root> fileName:/captureDynamic.kt
             ARG by: CONST Int type=kotlin.Int value=1
       VAR name:other type:<root>.PointMirror [val]
         TYPE_OP type=<root>.PointMirror origin=CAST typeOperand=<root>.PointMirror
-          CALL 'public final fun newInstance (classFqName: kotlin.String, vararg arguments: kotlin.Any?): boberc.Dynamic declared in boberc' type=boberc.Dynamic origin=null
+          CALL 'public final fun newInstance (classFqName: kotlin.String, vararg arguments: kotlin.Any?): beverc.Dynamic declared in beverc' type=beverc.Dynamic origin=null
             ARG classFqName: CONST String type=kotlin.String value="com.example.Point"
             ARG arguments: VARARG type=kotlin.Array<out kotlin.Any?> varargElementType=kotlin.Any?
               CONST Int type=kotlin.Int value=1
@@ -172,12 +172,12 @@ FILE fqName:<root> fileName:/captureDynamic.kt
             ARG other: CALL 'public abstract fun <get-x> (): kotlin.Int declared in <root>.PointMirror' type=kotlin.Int origin=GET_PROPERTY
               ARG <this>: GET_VAR 'val other: <root>.PointMirror declared in <root>.touch' type=<root>.PointMirror origin=null
           CONST String type=kotlin.String value=" "
-          CALL 'public final fun getMember <T> (<this>: kotlin.Any?, name: kotlin.String): T of boberc.getMember declared in boberc' type=kotlin.String origin=null
+          CALL 'public final fun getMember <T> (<this>: kotlin.Any?, name: kotlin.String): T of beverc.getMember declared in beverc' type=kotlin.String origin=null
             TYPE_ARG T: kotlin.String
             ARG <this>: GET_VAR '<this>: <root>.HasCounter declared in <root>.touch' type=<root>.HasCounter origin=IMPLICIT_ARGUMENT
             ARG name: CONST String type=kotlin.String value="label"
           CONST String type=kotlin.String value=" "
-          CALL 'public final fun isInstanceOf (<this>: kotlin.Any?, classFqName: kotlin.String): kotlin.Boolean declared in boberc' type=kotlin.Boolean origin=null
-            ARG <this>: CALL 'public final fun objectInstance (classFqName: kotlin.String): boberc.Dynamic declared in boberc' type=boberc.Dynamic origin=null
+          CALL 'public final fun isInstanceOf (<this>: kotlin.Any?, classFqName: kotlin.String): kotlin.Boolean declared in beverc' type=kotlin.Boolean origin=null
+            ARG <this>: CALL 'public final fun objectInstance (classFqName: kotlin.String): beverc.Dynamic declared in beverc' type=beverc.Dynamic origin=null
               ARG classFqName: CONST String type=kotlin.String value="com.example.Registry"
             ARG classFqName: CONST String type=kotlin.String value="com.example.Base"

@@ -1,5 +1,5 @@
 // Extension members, named arguments, explicit mirror type arguments and property loops are captured.
-import boberc.*
+import beverc.*
 
 @Mirror("com.example.Box")
 interface BoxMirror<T> {
