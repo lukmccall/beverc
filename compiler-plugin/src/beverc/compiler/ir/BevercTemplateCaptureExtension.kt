@@ -23,13 +23,14 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrVarargImpl
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isString
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.getArrayElementType
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
-import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
@@ -100,9 +101,7 @@ class BevercTemplateCaptureExtension : IrGenerationExtension {
       expression.transformChildrenVoid(this)
       val callee = expression.symbol.owner
       if (callee.name.asString() == "shape" && callee.kotlinFqName == BevercNames.SHAPE_INTRINSIC) return shapeOf(expression)
-      if (callee.name.asString() == "supertypes" && callee.kotlinFqName == BevercNames.SUPERTYPES_FUNCTION) {
-        return supertypesByMirror(expression, callee)
-      }
+      if (callee.isSupertypesFunction()) return supertypesByMirror(expression, callee)
       if (callee.name.asString() != "template" || callee.kotlinFqName != BevercNames.TEMPLATE_INTRINSIC) return expression
 
       val argument = expression.arguments.getOrNull(0)
@@ -146,25 +145,50 @@ class BevercTemplateCaptureExtension : IrGenerationExtension {
      * other overloads are left alone.
      */
     private fun supertypesByMirror(expression: IrCall, callee: IrSimpleFunction): IrExpression {
-      val argument = callee.parameters.indexOfFirst { it.name.asString() == "mirror" }
-      if (argument < 0) return expression
+      val argument = callee.mirrorParameterIndex() ?: return expression
       val mirror = ((expression.arguments.getOrNull(argument) as? IrClassReference)?.symbol as? IrClassSymbol)
-      val name = mirror?.owner?.mirrorTarget()?.takeIf { it.isNotEmpty() }
+      val name = mirror?.owner?.mirrorTarget()?.takeIf { it.isNotBlank() }
       if (name == null) {
         context.diagnosticReporter.at(expression, file).report(BevercErrors.NOT_A_MIRROR_REFERENCE)
         return expression
       }
       val byName = callee.parentAsClass.functions.singleOrNull { function ->
-        function.name == callee.name && function.parameters.any { it.name.asString() == "fqName" }
-      } ?: return expression
+        function.isSupertypesFunction() && function.parameters.getOrNull(argument)?.type?.isString() == true
+      } ?: error("beverc-runtime does not match this plugin: no ${BevercNames.SUPERTYPES_FUNCTION}(String, ...)")
       val start = expression.startOffset
       val end = expression.endOffset
       return IrCallImpl(start, end, expression.type, byName.symbol, typeArgumentsCount = 0).apply {
         for (index in expression.arguments.indices) {
-          arguments[index] = if (index == argument) IrConstImpl.string(start, end, context.irBuiltIns.stringType, name) else expression.arguments[index]
+          arguments[index] =
+            if (index == argument) IrConstImpl.string(start, end, context.irBuiltIns.stringType, name)
+            else expression.arguments[index]
         }
       }
     }
+
+    /** `MembersBuilder::supertypes` for the `KClass` overload: it can only be rewritten where it is called. */
+    override fun visitFunctionReference(expression: IrFunctionReference): IrExpression {
+      reportSupertypesReference(expression, expression.symbol.owner as? IrSimpleFunction)
+      return super.visitFunctionReference(expression)
+    }
+
+    override fun visitRichFunctionReference(expression: IrRichFunctionReference): IrExpression {
+      reportSupertypesReference(expression, expression.reflectionTargetSymbol?.owner as? IrSimpleFunction)
+      return super.visitRichFunctionReference(expression)
+    }
+
+    private fun reportSupertypesReference(expression: IrExpression, target: IrSimpleFunction?) {
+      if (target != null && target.isSupertypesFunction() && target.mirrorParameterIndex() != null) {
+        context.diagnosticReporter.at(expression, file).report(BevercErrors.NOT_A_MIRROR_REFERENCE)
+      }
+    }
+
+    private fun IrSimpleFunction.isSupertypesFunction(): Boolean =
+      name.asString() == "supertypes" && kotlinFqName == BevercNames.SUPERTYPES_FUNCTION
+
+    /** The index of the `KClass` parameter of `supertypes(mirror: KClass<*>, ...)`; `null` for the other overloads. */
+    private fun IrSimpleFunction.mirrorParameterIndex(): Int? =
+      parameters.indexOfFirst { it.type.classOrNull == context.irBuiltIns.kClassClass }.takeIf { it >= 0 }
 
     /** `template { a: Int -> ... }`: captures the lambda itself; captured values are passed at runtime. */
     private fun templateFromLambda(expression: IrCall, lambda: IrFunctionExpression): IrExpression {

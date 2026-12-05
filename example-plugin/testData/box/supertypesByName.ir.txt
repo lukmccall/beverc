@@ -49,32 +49,66 @@ FILE fqName:beverc.example fileName:/api.kt
       VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
       overridden:
         public open fun toString (): kotlin.String declared in kotlin.Any
+  CLASS INTERFACE name:Outer modality:ABSTRACT visibility:public superTypes:[kotlin.Any]
+    thisReceiver: VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> type:beverc.example.Outer
+    CLASS INTERFACE name:Comparer modality:ABSTRACT visibility:public superTypes:[kotlin.Any]
+      thisReceiver: VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> type:beverc.example.Outer.Comparer<T of beverc.example.Outer.Comparer>
+      TYPE_PARAMETER name:T index:0 variance: superTypes:[kotlin.Any?] reified:false
+      FUN FAKE_OVERRIDE name:equals visibility:public modality:OPEN returnType:kotlin.Boolean [fake_override,operator]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        VALUE_PARAMETER kind:Regular name:other index:1 type:kotlin.Any?
+        overridden:
+          public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in kotlin.Any
+      FUN FAKE_OVERRIDE name:hashCode visibility:public modality:OPEN returnType:kotlin.Int [fake_override]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        overridden:
+          public open fun hashCode (): kotlin.Int declared in kotlin.Any
+      FUN FAKE_OVERRIDE name:toString visibility:public modality:OPEN returnType:kotlin.String [fake_override]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        overridden:
+          public open fun toString (): kotlin.String declared in kotlin.Any
+    FUN FAKE_OVERRIDE name:equals visibility:public modality:OPEN returnType:kotlin.Boolean [fake_override,operator]
+      VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+      VALUE_PARAMETER kind:Regular name:other index:1 type:kotlin.Any?
+      overridden:
+        public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in kotlin.Any
+    FUN FAKE_OVERRIDE name:hashCode visibility:public modality:OPEN returnType:kotlin.Int [fake_override]
+      VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+      overridden:
+        public open fun hashCode (): kotlin.Int declared in kotlin.Any
+    FUN FAKE_OVERRIDE name:toString visibility:public modality:OPEN returnType:kotlin.String [fake_override]
+      VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+      overridden:
+        public open fun toString (): kotlin.String declared in kotlin.Any
 FILE fqName:test fileName:/main.kt
-  CLASS CLASS name:Already modality:FINAL visibility:public superTypes:[beverc.example.Label; beverc.example.Holder<test.Already>]
+  CLASS CLASS name:Already modality:FINAL visibility:public superTypes:[beverc.example.Label; beverc.example.Holder<test.Already>; beverc.example.Outer.Comparer<test.Already>]
     annotations:
       Labeled
     thisReceiver: VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> type:test.Already
     CONSTRUCTOR visibility:public returnType:test.Already [primary]
       BLOCK_BODY
         DELEGATING_CONSTRUCTOR_CALL 'public constructor <init> () declared in kotlin.Any'
-        INSTANCE_INITIALIZER_CALL classDescriptor='CLASS CLASS name:Already modality:FINAL visibility:public superTypes:[beverc.example.Label; beverc.example.Holder<test.Already>]' type=kotlin.Unit
+        INSTANCE_INITIALIZER_CALL classDescriptor='CLASS CLASS name:Already modality:FINAL visibility:public superTypes:[beverc.example.Label; beverc.example.Holder<test.Already>; beverc.example.Outer.Comparer<test.Already>]' type=kotlin.Unit
     FUN FAKE_OVERRIDE name:equals visibility:public modality:OPEN returnType:kotlin.Boolean [fake_override,operator]
       VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
       VALUE_PARAMETER kind:Regular name:other index:1 type:kotlin.Any?
       overridden:
         public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in beverc.example.Label
         public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in beverc.example.Holder
+        public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in beverc.example.Outer.Comparer
     FUN FAKE_OVERRIDE name:hashCode visibility:public modality:OPEN returnType:kotlin.Int [fake_override]
       VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
       overridden:
         public open fun hashCode (): kotlin.Int declared in beverc.example.Label
         public open fun hashCode (): kotlin.Int declared in beverc.example.Holder
+        public open fun hashCode (): kotlin.Int declared in beverc.example.Outer.Comparer
     FUN FAKE_OVERRIDE name:toString visibility:public modality:OPEN returnType:kotlin.String [fake_override]
       VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
       overridden:
         public open fun toString (): kotlin.String declared in beverc.example.Label
         public open fun toString (): kotlin.String declared in beverc.example.Holder
-  CLASS CLASS name:Point modality:FINAL visibility:public superTypes:[kotlin.Any; beverc.example.Label; beverc.example.Holder<test.Point>]
+        public open fun toString (): kotlin.String declared in beverc.example.Outer.Comparer
+  CLASS CLASS name:Point modality:FINAL visibility:public superTypes:[kotlin.Any; beverc.example.Label; beverc.example.Holder<test.Point>; beverc.example.Outer.Comparer<test.Point>]
     annotations:
       Labeled
     thisReceiver: VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> type:test.Point
@@ -93,7 +127,7 @@ FILE fqName:test fileName:/main.kt
       VALUE_PARAMETER kind:Regular name:x index:0 type:kotlin.Int
       BLOCK_BODY
         DELEGATING_CONSTRUCTOR_CALL 'public constructor <init> () declared in kotlin.Any'
-        INSTANCE_INITIALIZER_CALL classDescriptor='CLASS CLASS name:Point modality:FINAL visibility:public superTypes:[kotlin.Any; beverc.example.Label; beverc.example.Holder<test.Point>]' type=kotlin.Unit
+        INSTANCE_INITIALIZER_CALL classDescriptor='CLASS CLASS name:Point modality:FINAL visibility:public superTypes:[kotlin.Any; beverc.example.Label; beverc.example.Holder<test.Point>; beverc.example.Outer.Comparer<test.Point>]' type=kotlin.Unit
     FUN FAKE_OVERRIDE name:equals visibility:public modality:OPEN returnType:kotlin.Boolean [fake_override,operator]
       VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
       VALUE_PARAMETER kind:Regular name:other index:1 type:kotlin.Any?
@@ -101,18 +135,26 @@ FILE fqName:test fileName:/main.kt
         public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in kotlin.Any
         public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in beverc.example.Label
         public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in beverc.example.Holder
+        public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in beverc.example.Outer.Comparer
     FUN FAKE_OVERRIDE name:hashCode visibility:public modality:OPEN returnType:kotlin.Int [fake_override]
       VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
       overridden:
         public open fun hashCode (): kotlin.Int declared in kotlin.Any
         public open fun hashCode (): kotlin.Int declared in beverc.example.Label
         public open fun hashCode (): kotlin.Int declared in beverc.example.Holder
+        public open fun hashCode (): kotlin.Int declared in beverc.example.Outer.Comparer
     FUN FAKE_OVERRIDE name:toString visibility:public modality:OPEN returnType:kotlin.String [fake_override]
       VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
       overridden:
         public open fun toString (): kotlin.String declared in kotlin.Any
         public open fun toString (): kotlin.String declared in beverc.example.Label
         public open fun toString (): kotlin.String declared in beverc.example.Holder
+        public open fun toString (): kotlin.String declared in beverc.example.Outer.Comparer
+  FUN name:asComparer visibility:public modality:FINAL returnType:beverc.example.Outer.Comparer<test.Point>
+    VALUE_PARAMETER kind:Regular name:value index:0 type:test.Point
+    BLOCK_BODY
+      RETURN type=kotlin.Nothing from='public final fun asComparer (value: test.Point): beverc.example.Outer.Comparer<test.Point> declared in test'
+        GET_VAR 'value: test.Point declared in test.asComparer' type=test.Point origin=null
   FUN name:asHolder visibility:public modality:FINAL returnType:beverc.example.Holder<test.Point>
     VALUE_PARAMETER kind:Regular name:value index:0 type:test.Point
     BLOCK_BODY
@@ -149,6 +191,16 @@ FILE fqName:test fileName:/main.kt
               BRANCH
                 if: CONST Boolean type=kotlin.Boolean value=true
                 then: CONST String type=kotlin.String value="Point is not a Holder"
+            WHEN type=kotlin.String? origin=IF
+              BRANCH
+                if: TYPE_OP type=kotlin.Boolean origin=INSTANCEOF typeOperand=beverc.example.Outer.Comparer<*>
+                  CALL 'public final fun asComparer (value: test.Point): beverc.example.Outer.Comparer<test.Point> declared in test' type=beverc.example.Outer.Comparer<test.Point> origin=null
+                    ARG value: CONSTRUCTOR_CALL 'public constructor <init> (x: kotlin.Int) declared in test.Point' type=test.Point origin=null
+                      ARG x: CONST Int type=kotlin.Int value=1
+                then: CONST Null type=kotlin.Nothing? value=null
+              BRANCH
+                if: CONST Boolean type=kotlin.Boolean value=true
+                then: CONST String type=kotlin.String value="Point is not a Comparer"
             WHEN type=kotlin.String? origin=IF
               BRANCH
                 if: TYPE_OP type=kotlin.Boolean origin=INSTANCEOF typeOperand=beverc.example.Holder<*>

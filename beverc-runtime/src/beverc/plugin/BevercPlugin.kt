@@ -14,7 +14,6 @@ import beverc.fir.createPropertiesFromShape
 import beverc.fir.createTopLevelClassFromShape
 import beverc.fir.createTopLevelFunctionFromTemplate
 import beverc.fir.memberNameSet
-import beverc.fir.supertypesOf
 import beverc.ir.BevercTemplateException
 import beverc.ir.IrDeclarations
 import beverc.ir.IrTemplates
@@ -29,8 +28,17 @@ import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
 import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.KtRealSourceElementKind
+import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
+import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
+import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
+import org.jetbrains.kotlin.fir.analysis.checkers.declaration.DeclarationCheckers
+import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
+import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
+import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
@@ -51,6 +59,7 @@ import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.constructType
+import org.jetbrains.kotlin.fir.types.renderReadable
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
@@ -68,6 +77,7 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
+import org.jetbrains.kotlin.name.StandardClassIds
 import kotlin.reflect.KClass
 
 /**
@@ -234,23 +244,26 @@ public class MembersBuilder internal constructor() {
 
   /**
    * Adds the supertypes of [shape] to the class (those it doesn't have already). [typeArguments] bind the shape's
-   * type parameters; [MemberContext.ownerType] is the class itself.
+   * type parameters; [MemberContext.ownerType] is the class itself. Only interfaces can be added: a class among them
+   * is a compilation error reported on the selected class, as for the [String] overload.
    */
   public fun supertypes(shape: ClassShape, typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() }) {
-    supertypes += SupertypeSpec(shape, typeArguments)
+    supertypes += SupertypeSpec.Shaped(shape, typeArguments)
   }
 
   /**
-   * Adds the existing class [fqName] as a supertype (unless the class already has it), without a wrapper shape.
-   * The class is resolved in the target compilation, so it can be one the plugin module cannot see; a
-   * [Mirror][beverc.Mirror]'s fully qualified name works too. [typeArguments] are its type arguments, e.g.
+   * Adds the existing interface [fqName] as a supertype, without a wrapper shape. The class is resolved in the target
+   * compilation, so it can be one the plugin module cannot see; a [Mirror][beverc.Mirror]'s fully qualified name
+   * works too. [typeArguments] are its type arguments, one per type parameter, e.g.
    * `supertypes("com.example.Describer") { listOf(ownerType) }`.
    *
-   * A class that cannot be resolved fails the compilation with an error naming it. Use the [ClassShape] overload to add members
-   * or to bind type parameters of a shape at once.
+   * Nothing is added when the class already has the same supertype. These are compilation errors reported on the
+   * selected class: [fqName] cannot be resolved or is not an interface, the number of type arguments is wrong, or the
+   * class already has [fqName] (declared or added by another rule) with other type arguments. Use the [ClassShape]
+   * overload to add members or to bind type parameters of a shape at once.
    */
   public fun supertypes(fqName: String, typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() }) {
-    supertypes += SupertypeSpec.named(fqName, typeArguments)
+    supertypes += SupertypeSpec.Named(fqName, typeArguments)
   }
 
   /**
@@ -259,7 +272,8 @@ public class MembersBuilder internal constructor() {
    * plugin module compiles, into `supertypes("com.example.Record")`, so the name is written once and renames follow.
    *
    * [mirror] must be a class literal of a mirror with a name; an unnamed mirror stands for the class it is applied
-   * to and is rejected. Type arguments of the mirror are not used: pass them as [typeArguments].
+   * to and is rejected. Type arguments of the mirror are not used: pass them as [typeArguments]. Only direct calls
+   * are rewritten, so a callable reference to this overload is a compilation error.
    */
   @Suppress("UNUSED_PARAMETER")
   public fun supertypes(mirror: KClass<*>, typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() }) {
@@ -533,7 +547,11 @@ public class BevercTemplateKey(
 internal class BevercFirExtensionRegistrar(private val plugin: BevercPlugin) : FirExtensionRegistrar() {
   override fun ExtensionRegistrarContext.configurePlugin() {
     +{ session: FirSession -> BevercDeclarationGenerator(session, plugin) }
-    if (plugin.hasSupertypes) +{ session: FirSession -> BevercSupertypeGenerator(session, plugin) }
+    if (plugin.hasSupertypes) {
+      +{ session: FirSession -> BevercSupertypeGenerator(session, plugin) }
+      +{ session: FirSession -> BevercSupertypeChecker(session, plugin) }
+    }
+    registerDiagnosticContainers(BevercRuntimeErrors)
   }
 }
 
@@ -756,12 +774,8 @@ public open class BevercSupertypeGenerator(
     registerSelectors(plugin)
   }
 
-  private fun specsFor(owner: FirClassSymbol<*>): List<SupertypeSpec> =
-    if (owner.isPluginGenerated) emptyList()
-    else plugin.memberRules.filter { it.supertypes.isNotEmpty() && it.matches(session, owner) }.flatMap { it.supertypes }
-
   override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean =
-    (declaration.symbol as? FirClassSymbol<*>)?.let { specsFor(it).isNotEmpty() } == true
+    (declaration.symbol as? FirClassSymbol<*>)?.let { plugin.supertypeSpecsFor(session, it).isNotEmpty() } == true
 
   override fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
@@ -769,12 +783,81 @@ public open class BevercSupertypeGenerator(
     typeResolver: TypeResolveService,
   ): List<ConeKotlinType> {
     val owner = classLikeDeclaration.symbol as? FirClassSymbol<*> ?: return emptyList()
-    val context = MemberContext(session, owner)
-    return specsFor(owner)
-      .flatMap { supertypesOf(it.bind(context)) }
-      .filter { added -> resolvedSupertypes.none { it.coneType.classId == added.classId } }
-      .distinctBy { it.classId }
+    return additionalSupertypes(plugin, owner, resolvedSupertypes.map { it.coneType }).types
   }
+}
+
+/**
+ * Reports, on the selected class, the `supertypes(...)` rules of [plugin] that [BevercSupertypeGenerator] could not
+ * apply. Registered with it by [BevercPlugin.registerExtensions]; a plugin with its own `FirExtensionRegistrar`
+ * registers both (and `registerDiagnosticContainers(BevercRuntimeErrors)`).
+ */
+public open class BevercSupertypeChecker(
+  session: FirSession,
+  private val plugin: BevercPlugin,
+) : FirAdditionalCheckersExtension(session) {
+  override val declarationCheckers: DeclarationCheckers = object : DeclarationCheckers() {
+    override val classCheckers: Set<FirClassChecker> = setOf(Checker())
+  }
+
+  private inner class Checker : FirClassChecker(MppCheckerKind.Common) {
+    context(context: CheckerContext, reporter: DiagnosticReporter)
+    override fun check(declaration: FirClass) {
+      // Supertypes added by plugins have no source: these are the ones the user wrote.
+      val declared = declaration.superTypeRefs.filter { it.source?.kind is KtRealSourceElementKind }.map { it.coneType }
+      for (problem in additionalSupertypes(plugin, declaration.symbol, declared).problems) {
+        reporter.reportOn(declaration.source, BevercRuntimeErrors.SUPERTYPE_NOT_APPLICABLE, problem, context)
+      }
+    }
+  }
+}
+
+private fun BevercPlugin.supertypeSpecsFor(session: FirSession, owner: FirClassSymbol<*>): List<SupertypeSpec> =
+  if (owner.isPluginGenerated) emptyList()
+  else memberRules.filter { it.supertypes.isNotEmpty() && it.matches(session, owner) }.flatMap { it.supertypes }
+
+/** The supertypes [plugin]'s rules add to [owner], and why some could not be added. */
+private class AdditionalSupertypes(val types: List<ConeKotlinType>, val problems: List<String>)
+
+/**
+ * Resolves [plugin]'s `supertypes(...)` rules for [owner], whose own supertypes are [declared]. A supertype [owner]
+ * already has is skipped; the same class with other type arguments is a problem, not silently dropped.
+ */
+private fun ConeKotlinType.isInterface(session: FirSession): Boolean {
+  val symbol = classId?.let { session.symbolProvider.getClassLikeSymbolByClassId(it) } as? FirRegularClassSymbol
+  return symbol?.classKind == ClassKind.INTERFACE
+}
+
+private fun FirExtension.additionalSupertypes(
+  plugin: BevercPlugin,
+  owner: FirClassSymbol<*>,
+  declared: List<ConeKotlinType>,
+): AdditionalSupertypes {
+  val specs = plugin.supertypeSpecsFor(session, owner)
+  if (specs.isEmpty()) return AdditionalSupertypes(emptyList(), emptyList())
+  val context = MemberContext(session, owner)
+  val types = mutableListOf<ConeKotlinType>()
+  val problems = mutableListOf<String>()
+  for (candidate in specs.flatMap { it.resolve(this, context) }) {
+    when (candidate) {
+      is SupertypeCandidate.Problem -> problems += candidate.message
+      is SupertypeCandidate.Type -> {
+        val type = candidate.type
+        val existing = (declared + types).firstOrNull { it.classId == type.classId }
+        val rendered by lazy { type.renderReadable() }
+        when {
+          type.classId == StandardClassIds.Any -> Unit
+          existing != null && existing.typeArguments.contentEquals(type.typeArguments) -> Unit
+          existing != null ->
+            problems += "cannot add supertype $rendered: the class already has ${existing.renderReadable()}"
+          // A superclass would also need a constructor call, which the class does not make: it would fail at run time.
+          !type.isInterface(session) -> problems += "cannot add supertype $rendered: only interfaces can be added"
+          else -> types += type
+        }
+      }
+    }
+  }
+  return AdditionalSupertypes(types, problems)
 }
 
 // ---------------------------------------------------------------------------------------------------- IR

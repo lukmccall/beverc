@@ -1,0 +1,9 @@
+/main.kt:32:1: error: cannot add supertype LabelBase: only interfaces can be added
+
+/main.kt:32:1: error: supertypes("beverc.example.Holder"): beverc.example.Holder has 1 type parameter(s), got 0 type argument(s)
+
+/main.kt:32:1: error: supertypes("beverc.example.Label"): beverc.example.Label has 0 type parameter(s), got 1 type argument(s)
+
+/main.kt:32:1: error: supertypes("beverc.example.Missing"): class beverc.example.Missing is not available in this compilation
+
+/main.kt:36:1: error: cannot add supertype Holder<Conflict>: the class already has Holder<String>

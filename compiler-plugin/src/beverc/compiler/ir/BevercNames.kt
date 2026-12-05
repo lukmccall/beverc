@@ -38,6 +38,7 @@ internal object BevercNames {
   val TEMPORARY_INTRINSIC = FqName("beverc.temporary")
   val PARAMETER_SPLICE_CLASS_ID: ClassId = ClassId.topLevel(FqName("beverc.ParameterSplice"))
   val SHAPE_INTRINSIC = FqName("beverc.shape")
+
   /** `MembersBuilder.supertypes`, the DSL function whose `KClass` overload is rewritten to the `String` one. */
   val SUPERTYPES_FUNCTION = FqName("beverc.plugin.MembersBuilder.supertypes")
   const val DECODE_SHAPE_NAME = "decodeClassShape"
