@@ -3,15 +3,11 @@ package beverc.plugin
 import beverc.fir.BoundShape
 import beverc.fir.ShapeParameter
 import beverc.fir.bind
+import beverc.fir.supertypesOf
+import beverc.model.ClassNames
 import beverc.model.ClassShape
 import beverc.model.FunctionTemplate
 import beverc.model.MemberShape
-import beverc.model.TClassKind
-import beverc.model.TType
-import beverc.model.TTypeArgument
-import beverc.model.TTypeParameter
-import beverc.model.TVariance
-import beverc.model.TVisibility
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.fir.FirSession
@@ -19,14 +15,19 @@ import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
+import org.jetbrains.kotlin.fir.extensions.FirExtension
+import org.jetbrains.kotlin.fir.plugin.createConeType
+import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.util.companionObject
+import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
@@ -163,33 +164,46 @@ internal sealed class ClassSpec(
   ) : ClassSpec(shape, key, typeArguments, bodies)
 }
 
-/** Supertypes added to every selected class. */
-internal class SupertypeSpec private constructor(private val binder: (MemberContext) -> BoundShape) {
-  constructor(shape: ClassShape, typeArguments: MemberContext.() -> List<ConeKotlinType>) :
-    this({ context -> shape.bind(*context.typeArguments().toTypedArray()) })
+/** Supertypes added to every selected class: those of a shape, or an existing class named in the target compilation. */
+internal sealed class SupertypeSpec {
+  /** The supertypes this rule adds to the class of [context], or why it cannot add them. */
+  abstract fun resolve(extension: FirExtension, context: MemberContext): List<SupertypeCandidate>
 
-  fun bind(context: MemberContext): BoundShape = binder(context)
+  class Shaped(private val shape: ClassShape, private val typeArguments: MemberContext.() -> List<ConeKotlinType>) :
+    SupertypeSpec() {
+    override fun resolve(extension: FirExtension, context: MemberContext): List<SupertypeCandidate> =
+      extension.supertypesOf(shape.bind(*context.typeArguments().toTypedArray())).map(SupertypeCandidate::Type)
+  }
 
-  companion object {
-    /**
-     * An existing class, named by [fqName] and resolved in the target compilation. There is no shape to bind, so
-     * one is synthesized per use: an interface whose only supertype is the class, with one type parameter per
-     * type argument.
-     */
-    fun named(fqName: String, typeArguments: MemberContext.() -> List<ConeKotlinType>) = SupertypeSpec { context ->
-      val arguments = context.typeArguments()
-      val parameters = arguments.indices.map { TTypeParameter("T$it", TVariance.INVARIANT, isReified = false, bounds = emptyList()) }
-      val supertype = TType.Named(
-        fqName,
-        arguments.indices.map { TTypeArgument.Projection(TVariance.INVARIANT, TType.TypeParameter(it, isNullable = false)) },
-        isNullable = false,
+  /** The class [fqName], resolved in the target compilation; [typeArguments] must match its type parameters. */
+  class Named(private val fqName: String, private val typeArguments: MemberContext.() -> List<ConeKotlinType>) :
+    SupertypeSpec() {
+    override fun resolve(extension: FirExtension, context: MemberContext): List<SupertypeCandidate> {
+      val session = context.session
+      val symbol = ClassNames.firstResolved(fqName) {
+        session.symbolProvider.getClassLikeSymbolByClassId(ClassId.fromString(it)) as? FirRegularClassSymbol
+      } ?: return listOf(
+        SupertypeCandidate.Problem("supertypes(\"$fqName\"): class $fqName is not available in this compilation")
       )
-      ClassShape(
-        name = fqName, kind = TClassKind.INTERFACE, visibility = TVisibility.PUBLIC, isOpen = false,
-        typeParameters = parameters, supertypes = listOf(supertype), constructors = emptyList(), members = emptyList(),
-      ).bind(*arguments.toTypedArray())
+      val arguments = context.typeArguments()
+      val expected = symbol.typeParameterSymbols.size
+      if (arguments.size != expected) {
+        return listOf(
+          SupertypeCandidate.Problem(
+            "supertypes(\"$fqName\"): $fqName has $expected type parameter(s), got ${arguments.size} type argument(s)"
+          )
+        )
+      }
+      return listOf(SupertypeCandidate.Type(symbol.classId.createConeType(session, arguments.toTypedArray())))
     }
   }
+}
+
+/** A supertype a rule adds, or the reason it adds none ([Problem]s are reported on the class by the checker). */
+internal sealed interface SupertypeCandidate {
+  class Type(val type: ConeKotlinType) : SupertypeCandidate
+
+  class Problem(val message: String) : SupertypeCandidate
 }
 
 /** A member generated next to every selected function, from the shape function [member]. */

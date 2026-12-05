@@ -11,10 +11,15 @@ FILE: api.kt
     }
     public abstract interface Holder<T> : R|kotlin/Any| {
     }
+    public abstract interface Outer : R|kotlin/Any| {
+        public abstract interface Comparer<T> : R|kotlin/Any| {
+        }
+
+    }
 FILE: main.kt
     package test
 
-    @R|beverc/example/Labeled|() public final class Point : R|kotlin/Any|, R|beverc/example/Label|, R|beverc/example/Holder<test/Point>| {
+    @R|beverc/example/Labeled|() public final class Point : R|kotlin/Any|, R|beverc/example/Label|, R|beverc/example/Holder<test/Point>|, R|beverc/example/Outer.Comparer<test/Point>| {
         public constructor(x: R|kotlin/Int|): R|test/Point| {
             super<R|kotlin/Any|>()
         }
@@ -23,7 +28,7 @@ FILE: main.kt
             public get(): R|kotlin/Int|
 
     }
-    @R|beverc/example/Labeled|() public final class Already : R|beverc/example/Label|, R|beverc/example/Holder<test/Already>| {
+    @R|beverc/example/Labeled|() public final class Already : R|beverc/example/Label|, R|beverc/example/Holder<test/Already>|, R|beverc/example/Outer.Comparer<test/Already>| {
         public constructor(): R|test/Already| {
             super<R|kotlin/Any|>()
         }
@@ -34,6 +39,9 @@ FILE: main.kt
     }
     public final fun asHolder(value: R|test/Point|): R|beverc/example/Holder<test/Point>| {
         ^asHolder R|<local>/value|
+    }
+    public final fun asComparer(value: R|test/Point|): R|beverc/example/Outer.Comparer<test/Point>| {
+        ^asComparer R|<local>/value|
     }
     public final fun box(): R|kotlin/String| {
         lval failures: R|kotlin/collections/List<kotlin/String>| = R|kotlin/collections/listOfNotNull|<R|kotlin/String|>(vararg(when () {
@@ -50,6 +58,14 @@ FILE: main.kt
             }
             else ->  {
                 String(Point is not a Holder)
+            }
+        }
+        , when () {
+            (R|test/asComparer|(R|test/Point.Point|(Int(1))) is R|beverc/example/Outer.Comparer<*>|) ->  {
+                Null(null)
+            }
+            else ->  {
+                String(Point is not a Comparer)
             }
         }
         , when () {

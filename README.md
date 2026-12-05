@@ -360,14 +360,20 @@ val DescribedFeature = bevercPlugin {
   into the user's companion) and `topLevelClass(package, name = { info -> ... }, shape)` (one per selected class;
   needs `classesAnnotatedWith` or `classNamed`). The DSL answers every FIR callback for them
   (`getNestedClassifiersNames`, `getCallableNamesForClass`, `generateConstructors`, ...).
+- `supertypes` also takes an existing interface without a shape: by name, `supertypes("com.example.Holder") {
+  listOf(ownerType) }`, or by a named mirror, `supertypes(HolderMirror::class) { listOf(ownerType) }` (rewritten to
+  the name while the plugin compiles; only direct calls with a class literal). Only interfaces can be added. A
+  supertype the class already has is skipped; an unknown name, a wrong number of type arguments, a class instead of
+  an interface, or the same interface with other type arguments is an error on the selected class.
 - `where` filters the selected classes with a [`ClassInfo`](#selecting-and-querying-classes) check that runs in FIR
   and IR alike. `typeArguments` binds the shape's type parameters: `ownerType` is `Box<T>` (valid in the class's
   supertypes), `ownerStarProjectedType` is `Box<*>` (valid in nested, companion and top-level classes).
 - `key` is the origin of everything generated (default `BevercShapeKey`), so the plugin's own IR code can find it.
 - Bodies: `property(name)`, `function(name)` and `constructorBody` take templates; constructors without one call
   `super()` and the initializers. Members without a body are left for the plugin to fill, e.g. in `ir { }`.
-- A plugin with its own `FirExtensionRegistrar` registers `BevercDeclarationGenerator(session, plugin)` and
-  `BevercSupertypeGenerator(session, plugin)` itself (or subclasses, to keep existing names), and
+- A plugin with its own `FirExtensionRegistrar` registers `BevercDeclarationGenerator(session, plugin)`,
+  `BevercSupertypeGenerator(session, plugin)` and `BevercSupertypeChecker(session, plugin)` itself (or subclasses,
+  to keep existing names), calls `registerDiagnosticContainers(BevercRuntimeErrors)`, and registers
   `BevercIrGenerationExtension(plugin)` if it wants the bodies.
 
 **Siblings.** `functionsAnnotatedWith(...) { sibling(shape, "member", key, typeArguments, parameters, name, body) }`

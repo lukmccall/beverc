@@ -1,8 +1,8 @@
 package beverc.example
 
 import beverc.Dynamic
-import beverc.ParameterSplice
 import beverc.Mirror
+import beverc.ParameterSplice
 import beverc.Shape
 import beverc.This
 import beverc.callMember
@@ -33,6 +33,10 @@ import org.jetbrains.kotlin.ir.util.functions
 @Mirror("beverc.example.Label")
 internal interface LabelMirror
 
+/** A mirror of a nested, generic interface: `supertypes(ComparerMirror::class) { listOf(ownerType) }`. */
+@Mirror("beverc.example.Outer.Comparer")
+internal interface ComparerMirror
+
 /** The object generated for each registered class: public, like the shape. Member bodies are ignored (filled in IR). */
 @Shape
 object RegistrationShape {
@@ -50,10 +54,20 @@ internal object SiblingKey : GeneratedDeclarationKey() {
 }
 
 val GeneratedFeature = bevercPlugin {
-  // An existing class as a supertype by name: no shape, no mirror. The second one gets the class itself as type argument.
+  // Existing interfaces as supertypes by mirror or by name, without a shape. The last two get the class itself as
+  // type argument.
   classesAnnotatedWith("beverc.example.Labeled", where = { it.isClass && !it.isGeneric }) {
     supertypes(LabelMirror::class)
     supertypes("beverc.example.Holder") { listOf(ownerType) }
+    supertypes(ComparerMirror::class) { listOf(ownerType) }
+  }
+
+  // Misconfigured on purpose (testData/diagnostics/supertypesNotApplicable.kt): each one is an error on the class.
+  classesAnnotatedWith("beverc.example.MisconfiguredSupertypes") {
+    supertypes("beverc.example.Missing")
+    supertypes("beverc.example.Holder")
+    supertypes("beverc.example.Label") { listOf(ownerType) }
+    supertypes("beverc.example.LabelBase")
   }
 
   classesAnnotatedWith("beverc.example.Registered", where = { !it.isGeneric }) {
