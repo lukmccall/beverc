@@ -1,7 +1,5 @@
 package beverc.compiler.handlers
 
-import beverc.model.ClassShape
-import beverc.model.FunctionTemplate
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
@@ -106,11 +104,7 @@ private fun IrCall.renderIfLowered(owner: IrDeclarationWithName?, seen: MutableS
   val location = owner?.let { if (it is IrFunction) "${it.qualifiedName}()" else it.qualifiedName } ?: "<file>"
   val header = "// $location: ${callee.name}$captured"
   if (!seen.add(encoded)) return "$header\n// (the same model as above)\n"
-  val model = when (val name = callee.name.asString()) {
-    "decodeFunctionTemplate", "decodeLambdaTemplate" -> KotlinLikeModelRenderer.render(FunctionTemplate.decode(encoded))
-    "decodeClassShape" -> KotlinLikeModelRenderer.render(ClassShape.decode(encoded))
-    else -> error("Unknown beverc intrinsic: $name")
-  }
+  val model = KotlinLikeModelRenderer.renderIntrinsic(callee.name.asString(), encoded)
   return "$header\n$model\n"
 }
 

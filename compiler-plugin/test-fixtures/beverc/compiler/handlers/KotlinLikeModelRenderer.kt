@@ -28,7 +28,17 @@ import beverc.model.TVisibility
  * Late-bound access (`beverc.Dynamic`, mirrors, splice handles) is shown as calls named after the operation, e.g.
  * `self.callMember("describe", arg("suffix", "?"))`; a splice parameter is marked `@Splice`.
  */
-internal object KotlinLikeModelRenderer {
+object KotlinLikeModelRenderer {
+  /**
+   * The model a `beverc.internal.<intrinsic>(parts)` call carries (the lowered `template(...)` or `shape(...)`),
+   * decoded from its joined [encoded] parts and rendered.
+   */
+  fun renderIntrinsic(intrinsic: String, encoded: String): String = when (intrinsic) {
+    "decodeFunctionTemplate", "decodeLambdaTemplate" -> render(FunctionTemplate.decode(encoded))
+    "decodeClassShape" -> render(ClassShape.decode(encoded))
+    else -> error("Unknown beverc intrinsic: $intrinsic")
+  }
+
   fun render(template: FunctionTemplate): String = TemplateRenderer(template).render()
 
   fun render(shape: ClassShape): String = buildString {
@@ -44,6 +54,10 @@ internal object KotlinLikeModelRenderer {
     append(shape.name)
     append(types.typeParameters(shape.typeParameters))
     if (shape.supertypes.isNotEmpty()) append(shape.supertypes.joinToString(", ", prefix = " : ") { types.type(it) })
+    if (shape.constructors.isEmpty() && shape.members.isEmpty()) {
+      append(" {}")
+      return@buildString
+    }
     appendLine(" {")
     for (constructor in shape.constructors) {
       val parameters = constructor.parameters.joinToString(", ") { types.parameter(it, defaultValue = null) }
@@ -75,7 +89,7 @@ internal object KotlinLikeModelRenderer {
     append("}")
   }
 
-  fun visibility(visibility: TVisibility): String =
+  internal fun visibility(visibility: TVisibility): String =
     if (visibility == TVisibility.PUBLIC) "" else visibility.name.lowercase() + " "
 
   private fun modality(modality: TModality): String =
@@ -223,71 +237,63 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
 
   // --------------------------------------------------------------------------------------------------- expressions
 
-  private fun expr(e: TExpr): String = when (e) {
-    is TExpr.Const -> const(e)
-    is TExpr.GetValue -> value(e.ref)
+  /** Rendered source and its Kotlin operator precedence, to parenthesize it only where needed. */
+  private class Rendered(val text: String, val precedence: Int)
+
+  private fun expr(e: TExpr): String = render(e).text
+
+  /** [e] as an operand that must bind at least as tightly as [precedence] (a receiver by default). */
+  private fun operand(e: TExpr, precedence: Int = POSTFIX): String {
+    val rendered = render(e)
+    return if (rendered.precedence >= precedence) rendered.text else "(${rendered.text})"
+  }
+
+  /** Left-associative: the right operand of `a - (b - c)` keeps its parentheses. */
+  private fun binary(left: TExpr, operator: String, right: TExpr, precedence: Int): Rendered =
+    Rendered("${operand(left, precedence)} $operator ${operand(right, precedence + 1)}", precedence)
+
+  private fun render(e: TExpr): Rendered = when (e) {
+    is TExpr.Const -> const(e).let { Rendered(it, if (it.startsWith("-")) PREFIX else POSTFIX) }
     is TExpr.SetValue -> {
       // `x += y` is `x = x.plus(y)` with the origin of `+=`.
       val compound = COMPOUND_ASSIGNMENTS[e.origin]
       val operation = e.value as? TExpr.Call
       val argument = operation?.arguments?.lastOrNull()
       if (compound != null && operation?.origin == e.origin && argument != null) {
-        "${value(e.ref)} $compound ${expr(argument)}"
+        Rendered("${value(e.ref)} $compound ${expr(argument)}", LOWEST)
       } else {
-        "${value(e.ref)} = ${expr(e.value)}"
+        Rendered("${value(e.ref)} = ${expr(e.value)}", LOWEST)
       }
     }
-    is TExpr.Variable -> variable(e)
+    is TExpr.Variable -> Rendered(variable(e), LOWEST)
     is TExpr.Call -> call(e)
+    is TExpr.Block -> block(e)
+    is TExpr.When -> `when`(e)
+    is TExpr.TypeOperator -> typeOperator(e)
+    is TExpr.Spread -> Rendered("*${operand(e.expression)}", PREFIX)
+    is TExpr.Return, is TExpr.Throw, is TExpr.Loop, is TExpr.Try, is TExpr.Lambda, is TExpr.Vararg,
+    is TExpr.ForEachProperty, is TExpr.ForEachParameter, is TExpr.MapParameters -> Rendered(statementLike(e), LOWEST)
+    else -> Rendered(term(e), POSTFIX)
+  }
+
+  /** Expressions that are a single term: values, calls by name, references. */
+  private fun term(e: TExpr): String = when (e) {
+    is TExpr.GetValue -> value(e.ref)
     is TExpr.ConstructorCall -> {
       val classTypeArguments = e.typeArguments.dropLast(e.constructorTypeArgumentsCount)
       shortName(e.classId) + typeArguments(classTypeArguments) + arguments(e.arguments.filterNotNull())
     }
     is TExpr.GetObject -> shortName(e.classId)
     is TExpr.GetEnumEntry -> "${shortName(e.classId)}.${e.entryName}"
-    is TExpr.GetField -> "${e.receiver?.let(::operand) ?: shortName(e.classId)}.${e.fieldName}"
+    is TExpr.GetField -> "${e.receiver?.let { operand(it) } ?: shortName(e.classId)}.${e.fieldName}"
     is TExpr.ClassReference -> "${types.type(e.classType)}::class"
     is TExpr.GetClass -> "${operand(e.argument)}::class"
-    is TExpr.Return -> when {
-      e.targetId != TEMPLATE_ID -> "return@lambda${e.targetId} ${expr(e.value)}"
-      template.isLambda -> "return@template ${expr(e.value)}"
-      else -> "return ${expr(e.value)}"
-    }
-    is TExpr.Block -> block(e)
-    is TExpr.When -> `when`(e)
     is TExpr.StringConcat -> stringTemplate(e.arguments)
-    is TExpr.TypeOperator -> typeOperator(e)
-    is TExpr.Loop -> loop(e)
     is TExpr.Break -> "break" + (loopLabels[e.loopId]?.let { "@$it" } ?: "")
     is TExpr.Continue -> "continue" + (loopLabels[e.loopId]?.let { "@$it" } ?: "")
-    is TExpr.Throw -> "throw ${expr(e.value)}"
-    is TExpr.Try -> buildString {
-      append("try ").append(braced(e.tryResult))
-      for (catch in e.catches) {
-        locals[catch.parameter.id] = catch.parameter.name
-        append(" catch (${catch.parameter.name}: ${types.type(catch.parameter.type)}) ").append(braced(catch.result))
-      }
-      e.finallyExpression?.let { append(" finally ").append(braced(it)) }
-    }
-    is TExpr.Vararg -> e.elements.joinToString(", ") { expr(it) }
-    is TExpr.Spread -> "*${operand(e.expression)}"
     is TExpr.Dynamic -> dynamic(e)
     is TExpr.TypeArguments -> "typeArgs(${e.types.joinToString(", ") { expr(it) }})"
     is TExpr.NamedArgument -> "arg(${expr(e.name)}, ${expr(e.value)})"
-    is TExpr.ForEachProperty -> {
-      locals[e.nameLocal] = e.nameVariable
-      locals[e.valueLocal] = e.valueVariable
-      "${operand(e.receiver)}.forEachProperty { ${e.nameVariable}, ${e.valueVariable} ->\n" +
-        "${indent(statements(e.body))}\n}"
-    }
-    is TExpr.ForEachParameter -> {
-      locals[e.parameterLocal] = "p"
-      "forEachParameter { p ->\n${indent(statements(e.body))}\n}"
-    }
-    is TExpr.MapParameters -> {
-      locals[e.parameterLocal] = "p"
-      "mapParameters { p ->\n${indent(statements(e.statements + e.result))}\n}"
-    }
     is TExpr.TargetInfo -> "targetFunction." + when (e.op) {
       TTargetInfo.NAME -> "name"
       TTargetInfo.PARAMETER_COUNT -> "parameterCount"
@@ -300,7 +306,43 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
       TParameterInfo.HAS_ANNOTATION -> "hasAnnotation(${e.argument?.let(::expr).orEmpty()})"
       TParameterInfo.IS_SUBTYPE_OF -> "isSubtypeOf(${e.argument?.let(::expr).orEmpty()})"
     }
+    else -> error("Not a term: $e")
+  }
+
+  /** Expressions that read as statements or blocks: never an operand without parentheses. */
+  private fun statementLike(e: TExpr): String = when (e) {
+    is TExpr.Return -> when {
+      e.targetId != TEMPLATE_ID -> "return@lambda${e.targetId} ${expr(e.value)}"
+      template.isLambda -> "return@template ${expr(e.value)}"
+      else -> "return ${expr(e.value)}"
+    }
+    is TExpr.Throw -> "throw ${expr(e.value)}"
+    is TExpr.Loop -> loop(e)
+    is TExpr.Try -> buildString {
+      append("try ").append(braced(e.tryResult))
+      for (catch in e.catches) {
+        locals[catch.parameter.id] = catch.parameter.name
+        append(" catch (${catch.parameter.name}: ${types.type(catch.parameter.type)}) ").append(braced(catch.result))
+      }
+      e.finallyExpression?.let { append(" finally ").append(braced(it)) }
+    }
     is TExpr.Lambda -> lambda(e)
+    is TExpr.Vararg -> e.elements.joinToString(", ") { expr(it) }
+    is TExpr.ForEachProperty -> {
+      locals[e.nameLocal] = e.nameVariable
+      locals[e.valueLocal] = e.valueVariable
+      "${operand(e.receiver)}.forEachProperty { ${e.nameVariable}, ${e.valueVariable} ->\n" +
+        "${indent(statements(e.body.withoutTrailingUnit()))}\n}"
+    }
+    is TExpr.ForEachParameter -> {
+      locals[e.parameterLocal] = "p"
+      "forEachParameter { p ->\n${indent(statements(e.body.withoutTrailingUnit()))}\n}"
+    }
+    is TExpr.MapParameters -> {
+      locals[e.parameterLocal] = "p"
+      "mapParameters { p ->\n${indent(statements(e.statements + e.result))}\n}"
+    }
+    else -> error("Not statement-like: $e")
   }
 
   private fun const(e: TExpr.Const): String = when (e.kind) {
@@ -320,14 +362,17 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     is TValueRef.Local -> receiverLocals[ref.id]?.let { "this@$it" } ?: locals[ref.id] ?: "local${ref.id}"
   }
 
-  private fun call(e: TExpr.Call): String {
+  private fun call(e: TExpr.Call): Rendered {
     val arguments = e.arguments
     when (val callee = e.callee) {
       is TCallee.Builtin -> {
         val operands = arguments.filterNotNull()
-        BUILTIN_OPERATORS[callee.name]?.let { op -> return operands.joinToString(" $op ") { operand(it) } }
-        if (callee.name == "CHECK_NOT_NULL") return "${operand(operands.single())}!!"
-        return callee.name + typeArguments(e.typeArguments) + arguments(operands)
+        val operator = BUILTIN_OPERATORS[callee.name]
+        if (operator != null && operands.size == 2) {
+          return binary(operands[0], operator.first, operands[1], operator.second)
+        }
+        if (callee.name == "CHECK_NOT_NULL") return Rendered("${operand(operands.single())}!!", POSTFIX)
+        return Rendered(callee.name + typeArguments(e.typeArguments) + arguments(operands), POSTFIX)
       }
       is TCallee.Callable -> {
         // Arguments follow the full parameter list: dispatch receiver (if any), then the signature's parameters.
@@ -337,33 +382,39 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
         val extension = kinds.indexOf('e').takeIf { it >= 0 }?.let { rest[it] }
         val regular = rest.filterIndexed { index, _ -> kinds.getOrNull(index) != 'e' }.filterNotNull()
         val receiver = extension ?: dispatch
-        val prefix = receiver?.let { operand(it) + "." } ?: ""
         val name = callee.name
 
         if (receiver != null && regular.isEmpty()) {
-          val negation = if (callee.name == "not") NEGATIONS[e.origin] else null
-          if (negation != null && receiver is TExpr.Call) return negated(receiver, negation)
-          UNARY_OPERATORS[e.origin]?.let { return it + operand(receiver) }
-          if (callee.className == "Boolean" && callee.name == "not") return "!" + operand(receiver)
+          // `a != b` is `!(a == b)` with the origin of `!=`.
+          val negation = if (name == "not") NEGATIONS[e.origin] else null
+          val equality = (receiver as? TExpr.Call)?.arguments?.filterNotNull()
+          if (negation != null && equality?.size == 2) return binary(equality[0], negation, equality[1], EQUALITY)
+          val unary = UNARY_OPERATORS[e.origin] ?: if (callee.className == "Boolean" && name == "not") "!" else null
+          if (unary != null) return Rendered(unary + operand(receiver, PREFIX), PREFIX)
         }
         if (receiver != null && regular.size == 1) {
-          BINARY_OPERATORS[e.origin]?.let { return "${operand(receiver)} $it ${operand(regular.single())}" }
+          val operator = BINARY_OPERATORS[e.origin]
+          if (operator != null) return binary(receiver, operator.first, regular.single(), operator.second)
           // `list += x` resolved to `plusAssign`.
-          COMPOUND_ASSIGNMENTS[e.origin]?.let { return "${operand(receiver)} $it ${expr(regular.single())}" }
-          if (e.origin == "GET_ARRAY_ELEMENT") return "${operand(receiver)}[${expr(regular.single())}]"
+          val compound = COMPOUND_ASSIGNMENTS[e.origin]
+          if (compound != null) return Rendered("${operand(receiver)} $compound ${expr(regular.single())}", LOWEST)
+          if (e.origin == "GET_ARRAY_ELEMENT") {
+            return Rendered("${operand(receiver)}[${expr(regular.single())}]", POSTFIX)
+          }
         }
+        if (receiver != null && name == "set" && e.origin == "EQ" && regular.size >= 2) {
+          val indices = regular.dropLast(1).joinToString(", ") { expr(it) }
+          return Rendered("${operand(receiver)}[$indices] = ${expr(regular.last())}", LOWEST)
+        }
+        val prefix = receiver?.let { operand(it) + "." } ?: ""
         return when (callee.accessor) {
-          TAccessor.GETTER -> prefix + name
-          TAccessor.SETTER -> "$prefix$name = ${expr(regular.single())}"
-          TAccessor.FUNCTION -> prefix + name + typeArguments(e.typeArguments) + arguments(regular)
+          TAccessor.GETTER -> Rendered(prefix + name, POSTFIX)
+          TAccessor.SETTER -> Rendered("$prefix$name = ${expr(regular.single())}", LOWEST)
+          TAccessor.FUNCTION -> Rendered(prefix + name + typeArguments(e.typeArguments) + arguments(regular), POSTFIX)
         }
       }
     }
   }
-
-  /** `!(a == b)` with the origin of `a != b`. */
-  private fun negated(equality: TExpr.Call, operator: String): String =
-    equality.arguments.filterNotNull().joinToString(" $operator ") { operand(it) }
 
   private fun arguments(arguments: List<TExpr>): String {
     val rendered = arguments.map { expr(it) }.filter { it.isNotEmpty() }
@@ -379,22 +430,22 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
   private fun typeArguments(arguments: List<TType>): String =
     if (arguments.isEmpty()) "" else arguments.joinToString(", ", "<", ">") { types.type(it) }
 
-  private fun block(e: TExpr.Block): String {
+  private fun block(e: TExpr.Block): Rendered {
     val statements = e.statements
     when (e.origin) {
       "POSTFIX_INCR", "POSTFIX_DECR" -> statements.firstNotNullOfOrNull { it as? TExpr.SetValue }?.let {
-        return value(it.ref) + if (e.origin == "POSTFIX_INCR") "++" else "--"
+        return Rendered(value(it.ref) + if (e.origin == "POSTFIX_INCR") "++" else "--", POSTFIX)
       }
       "PREFIX_INCR", "PREFIX_DECR" -> statements.firstNotNullOfOrNull { it as? TExpr.SetValue }?.let {
-        return (if (e.origin == "PREFIX_INCR") "++" else "--") + value(it.ref)
+        return Rendered((if (e.origin == "PREFIX_INCR") "++" else "--") + value(it.ref), PREFIX)
       }
-      "FOR_LOOP" -> forLoop(statements)?.let { return it }
+      "FOR_LOOP" -> forLoop(statements)?.let { return Rendered(it, LOWEST) }
       "ELVIS" -> elvis(statements)?.let { return it }
-      "SAFE_CALL" -> safeCall(statements)?.let { return it }
-      "WHEN" -> whenWithSubject(statements)?.let { return it }
+      "SAFE_CALL" -> safeCall(statements)?.let { return Rendered(it, POSTFIX) }
+      "WHEN" -> whenWithSubject(statements)?.let { return Rendered(it, LOWEST) }
     }
     val origin = e.origin?.let { " // $it" } ?: ""
-    return "run {$origin\n${indent(statements(statements))}\n}"
+    return Rendered("run {$origin\n${indent(statements(statements))}\n}", POSTFIX)
   }
 
   /** `val it = x.iterator(); while (it.hasNext()) { val v = it.next(); body }` -> `for (v in x) { body }`. */
@@ -414,12 +465,13 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
   }
 
   /** `val tmp = a; when { tmp == null -> b; else -> tmp }` -> `a ?: b`. */
-  private fun elvis(statements: List<TExpr>): String? {
+  private fun elvis(statements: List<TExpr>): Rendered? {
     val temporary = statements.getOrNull(0) as? TExpr.Variable ?: return null
     val choice = statements.getOrNull(1) as? TExpr.When ?: return null
     val fallback = choice.branches.firstOrNull()?.result ?: return null
     val initializer = temporary.initializer ?: return null
-    return "${operand(initializer)} ?: ${operand(fallback)}"
+    // Right-associative: `a ?: b ?: c` is `a ?: (b ?: c)`.
+    return Rendered("${operand(initializer, ELVIS + 1)} ?: ${operand(fallback, ELVIS)}", ELVIS)
   }
 
   /** `val tmp = a; when { tmp == null -> null; else -> tmp.f() }` -> `a?.f()`. */
@@ -432,24 +484,42 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     return expr(call)
   }
 
-  /** `val tmp = subject; when { tmp == a -> ... }` -> `when (val tmp = subject) { ... }`. */
+  /**
+   * `val tmp = subject; when { tmp == a -> ...; tmp is T -> ... }` -> `when (subject) { a -> ...; is T -> ... }`.
+   * When a branch uses the subject otherwise, it stays named: `when (val tmp = subject)`.
+   */
   private fun whenWithSubject(statements: List<TExpr>): String? {
     val subject = statements.getOrNull(0) as? TExpr.Variable ?: return null
     val choice = statements.getOrNull(1) as? TExpr.When ?: return null
+    val initializer = subject.initializer ?: return null
     if (statements.size != 2) return null
+    fun isSubject(e: TExpr?) = e is TExpr.GetValue && e.ref == TValueRef.Local(subject.id)
+    val marker = "\u0000subject\u0000"
+    locals[subject.id] = marker
+    val rendered = branches(choice) { condition ->
+      val equality = (condition as? TExpr.Call)?.takeIf { (it.callee as? TCallee.Builtin)?.name == "EQEQ" }
+      val check = condition as? TExpr.TypeOperator
+      when {
+        equality != null && isSubject(equality.arguments.firstOrNull()) -> expr(equality.arguments[1]!!)
+        check?.operator == "INSTANCEOF" && isSubject(check.argument) -> "is ${types.type(check.typeOperand)}"
+        check?.operator == "NOT_INSTANCEOF" && isSubject(check.argument) -> "!is ${types.type(check.typeOperand)}"
+        else -> null
+      }
+    }
     locals[subject.id] = subject.name
-    return "when (val ${subject.name} = ${subject.initializer?.let(::expr).orEmpty()}) ${branches(choice)}"
+    if (marker !in rendered) return "when (${expr(initializer)}) $rendered"
+    return "when (val ${subject.name} = ${expr(initializer)}) ${rendered.replace(marker, subject.name)}"
   }
 
-  private fun `when`(e: TExpr.When): String {
+  private fun `when`(e: TExpr.When): Rendered {
     val branches = e.branches
     if (branches.size == 2 && branches[1].isElse) {
       val (first, second) = branches
       if (e.origin == "ANDAND" && second.result.isBoolean(false)) {
-        return "${operand(first.condition)} && ${operand(first.result)}"
+        return binary(first.condition, "&&", first.result, CONJUNCTION)
       }
       if (e.origin == "OROR" && first.result.isBoolean(true)) {
-        return "${operand(first.condition)} || ${operand(second.result)}"
+        return binary(first.condition, "||", second.result, DISJUNCTION)
       }
     }
     if (e.origin == "IF" && branches.size <= 2 && branches.first().let { !it.isElse }) {
@@ -457,35 +527,43 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
       val otherwise = branches.getOrNull(1)?.takeIf { it.isElse }
       if (branches.size == 1 || otherwise != null) {
         val elsePart = otherwise?.let { " else ${braced(it.result)}" } ?: ""
-        return "if (${expr(first.condition)}) ${braced(first.result)}$elsePart"
+        return Rendered("if (${expr(first.condition)}) ${braced(first.result)}$elsePart", LOWEST)
       }
     }
-    return "when ${branches(e)}"
+    return Rendered("when ${branches(e)}", LOWEST)
   }
 
-  private fun branches(e: TExpr.When): String = e.branches.joinToString("\n", "{\n", "\n}") { branch ->
-    val condition = if (branch.isElse) "else" else expr(branch.condition)
-    val result = branch.result
-    val rendered = if (result is TExpr.Block && result.origin == null) braced(result) else expr(result)
-    indent("$condition -> $rendered")
+  /** The `{ condition -> result }` lines; [condition] may render a condition differently (`null`: as is). */
+  private fun branches(e: TExpr.When, condition: (TExpr) -> String? = { null }): String =
+    e.branches.joinToString("\n", "{\n", "\n}") { branch ->
+      val test = if (branch.isElse) "else" else condition(branch.condition) ?: expr(branch.condition)
+      val result = branch.result
+      val rendered = if (result is TExpr.Block && result.origin == null) braced(result) else expr(result)
+      indent("$test -> $rendered")
+    }
+
+  /** A string template; nested concatenations (the compiler splits long templates) are inlined. */
+  private fun stringTemplate(arguments: List<TExpr>): String {
+    fun pieces(arguments: List<TExpr>): List<TExpr> =
+      arguments.flatMap { if (it is TExpr.StringConcat) pieces(it.arguments) else listOf(it) }
+    return pieces(arguments).joinToString("", "\"", "\"") { argument ->
+      if (argument is TExpr.Const && argument.kind == TConstKind.STRING) escape(argument.value.orEmpty())
+      else "\${${expr(argument)}}"
+    }
   }
 
-  private fun stringTemplate(arguments: List<TExpr>): String = arguments.joinToString("", "\"", "\"") { argument ->
-    if (argument is TExpr.Const && argument.kind == TConstKind.STRING) escape(argument.value.orEmpty())
-    else "\${${expr(argument)}}"
-  }
-
-  private fun typeOperator(e: TExpr.TypeOperator): String {
+  private fun typeOperator(e: TExpr.TypeOperator): Rendered {
     val type = types.type(e.typeOperand)
     return when (e.operator) {
-      "CAST" -> "${operand(e.argument)} as $type"
-      "SAFE_CAST" -> "${operand(e.argument)} as? $type"
-      "INSTANCEOF" -> "${operand(e.argument)} is $type"
-      "NOT_INSTANCEOF" -> "${operand(e.argument)} !is $type"
+      "CAST" -> Rendered("${operand(e.argument, AS + 1)} as $type", AS)
+      "SAFE_CAST" -> Rendered("${operand(e.argument, AS + 1)} as? $type", AS)
+      "INSTANCEOF" -> Rendered("${operand(e.argument, NAMED_CHECK + 1)} is $type", NAMED_CHECK)
+      "NOT_INSTANCEOF" -> Rendered("${operand(e.argument, NAMED_CHECK + 1)} !is $type", NAMED_CHECK)
       // Implicit casts and coercions have no source syntax.
-      else -> when {
-        e.operator.startsWith("IMPLICIT_") -> expr(e.argument)
-        else -> "${operand(e.argument)} /* ${e.operator} $type */"
+      else -> if (e.operator.startsWith("IMPLICIT_")) {
+        render(e.argument)
+      } else {
+        Rendered("${operand(e.argument)} /* ${e.operator} $type */", POSTFIX)
       }
     }
   }
@@ -526,21 +604,9 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     return receiver + name + typeArguments(e.typeArguments) + arguments(arguments)
   }
 
-  /** [e] as an operand of an operator or a receiver: parenthesized unless it is a single term. */
-  private fun operand(e: TExpr): String {
-    val rendered = expr(e)
-    val simple = when (e) {
-      is TExpr.Const, is TExpr.GetValue, is TExpr.GetObject, is TExpr.GetEnumEntry, is TExpr.GetField,
-      is TExpr.StringConcat, is TExpr.ConstructorCall, is TExpr.Dynamic -> true
-      is TExpr.TypeOperator -> e.operator.startsWith("IMPLICIT_") && rendered == expr(e.argument) &&
-        !rendered.contains(' ')
-      is TExpr.Call -> !rendered.contains(' ') || (BINARY_OPERATORS[e.origin] == null &&
-        e.callee !is TCallee.Builtin && UNARY_OPERATORS[e.origin] == null && e.origin !in NEGATIONS &&
-        !rendered.startsWith("!"))
-      else -> false
-    }
-    return if (simple) rendered else "($rendered)"
-  }
+  /** `forEachParameter { }` bodies end with the `Unit` their lambda returned; it has no source. */
+  private fun List<TExpr>.withoutTrailingUnit(): List<TExpr> =
+    if (lastOrNull()?.isUnit() == true) dropLast(1) else this
 
   private fun TExpr.isUnit(): Boolean = this is TExpr.GetObject && classId == "kotlin/Unit"
 
@@ -551,14 +617,31 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     /** The `Return.targetId` of a return from the template itself (a function or a `template { }` lambda). */
     const val TEMPLATE_ID = 0
 
+    // Kotlin's operator precedence, highest first.
+    const val POSTFIX = 100
+    const val PREFIX = 90
+    const val AS = 80
+    const val MULTIPLICATIVE = 70
+    const val ADDITIVE = 60
+    const val RANGE = 50
+    const val ELVIS = 40
+    const val NAMED_CHECK = 35
+    const val COMPARISON = 30
+    const val EQUALITY = 20
+    const val CONJUNCTION = 10
+    const val DISJUNCTION = 5
+    const val LOWEST = 0
+
     val BUILTIN_OPERATORS = mapOf(
-      "EQEQ" to "==", "EQEQEQ" to "===", "ieee754equals" to "==",
-      "less" to "<", "lessOrEqual" to "<=", "greater" to ">", "greaterOrEqual" to ">=",
-      "ANDAND" to "&&", "OROR" to "||",
+      "EQEQ" to ("==" to EQUALITY), "EQEQEQ" to ("===" to EQUALITY), "ieee754equals" to ("==" to EQUALITY),
+      "less" to ("<" to COMPARISON), "lessOrEqual" to ("<=" to COMPARISON),
+      "greater" to (">" to COMPARISON), "greaterOrEqual" to (">=" to COMPARISON),
+      "ANDAND" to ("&&" to CONJUNCTION), "OROR" to ("||" to DISJUNCTION),
     )
     val BINARY_OPERATORS = mapOf(
-      "PLUS" to "+", "MINUS" to "-", "MUL" to "*", "DIV" to "/", "PERC" to "%",
-      "RANGE" to "..", "RANGE_UNTIL" to "..<",
+      "PLUS" to ("+" to ADDITIVE), "MINUS" to ("-" to ADDITIVE),
+      "MUL" to ("*" to MULTIPLICATIVE), "DIV" to ("/" to MULTIPLICATIVE), "PERC" to ("%" to MULTIPLICATIVE),
+      "RANGE" to (".." to RANGE), "RANGE_UNTIL" to ("..<" to RANGE),
     )
     val UNARY_OPERATORS = mapOf("UMINUS" to "-", "UPLUS" to "+", "EXCL" to "!")
     val COMPOUND_ASSIGNMENTS = mapOf(

@@ -33,5 +33,5 @@ fun <T : Comparable<T>> This.kitchenSink(@Splice prefix: String, @Splice limit: 
   } while (i < 3)
   val self: Any = this as Any
   val isString: Boolean = self is String
-  return "${result}|${kind}|${safe}|${i}|${(self.hashCode() != 0) || !isString}|${listOf<String>(*extra).size}|${Char(65)}|${1.5F}|${2L}"
+  return "${result}|${kind}|${safe}|${i}|${self.hashCode() != 0 || !isString}|${listOf<String>(*extra).size}|${Char(65)}|${1.5F}|${2L}"
 }

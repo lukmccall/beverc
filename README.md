@@ -603,6 +603,8 @@ Next to each test, the dumps show only what the plugin generated, not the test's
 - `*.generated.txt` (capture tests): the model each `template(...)` and `shape(...)` call was replaced with,
   decoded and rendered as Kotlin-like source: a template as the function or `template { }` lambda it was captured
   from, a shape as the class it describes.
+- `example-plugin/testData/capturedModels.generated.txt`: the same rendering of every model baked into the example
+  plugin, read back from its compiled classes, one entry per `template(...)` / `shape(...)` call with its source line.
 
 To add a test, drop a `.kt` file into a `testData/box` or `testData/diagnostics` directory; the JUnit classes
 are regenerated on the next test run. `-PupdateTestData` rewrites the expected dumps from the actual output.
