@@ -91,7 +91,6 @@ internal class TypeEncoder(
       fail(at, "reference to '$fqName', beverc API is not available in the target compilation")
     }
   }
-
 }
 
 /** The name of the class a `@Mirror` stands for: `""` for an unnamed mirror, `null` when this is not a mirror. */

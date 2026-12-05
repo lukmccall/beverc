@@ -2,9 +2,10 @@
 package test
 
 @Labeled
-class Already : Holder<Already>, Label {
+class Already : Holder<Already>, Label, Comparer<Already> {
 }
 
 @Labeled
-class Point : Holder<Point>, Label {
+class Point : Holder<Point>, Label, Comparer<Point> {
 }
+

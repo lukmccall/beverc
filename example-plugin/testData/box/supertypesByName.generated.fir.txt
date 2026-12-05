@@ -1,5 +1,5 @@
 FILE: main.kt
-    @R|beverc/example/Labeled|() public final class Point : R|kotlin/Any|, R|beverc/example/Label|, R|beverc/example/Holder<test/Point>| {
+    @R|beverc/example/Labeled|() public final class Point : R|kotlin/Any|, R|beverc/example/Label|, R|beverc/example/Holder<test/Point>|, R|beverc/example/Outer.Comparer<test/Point>| {
     }
-    @R|beverc/example/Labeled|() public final class Already : R|beverc/example/Label|, R|beverc/example/Holder<test/Already>| {
+    @R|beverc/example/Labeled|() public final class Already : R|beverc/example/Label|, R|beverc/example/Holder<test/Already>|, R|beverc/example/Outer.Comparer<test/Already>| {
     }
