@@ -1,0 +1,26 @@
+// FILE: main.kt
+package test
+
+class Service {
+  @Deprecated(message = "for the test")
+  @Delegated
+  fun count(): Int {
+    <this>.log(name = "deprecated:" + "count" + "/" + 0)
+    return <this>.count(prefix = <this>.<get-prefix>())
+  }
+
+  @Delegated
+  fun greet(@Upper who: String, times: Int): String {
+    val result: String = <this>.greet(prefix = <this>.<get-prefix>(), who = uppercase(/* <this> = who */), times = times)
+    <this>.log(name = "greet" + ":" + "times")
+    return result
+  }
+
+  @Delegated
+  fun sum(a: Int, b: Int, @Upper label: String): String {
+    val result: String = <this>.sum(prefix = <this>.<get-prefix>(), a = a, b = b, label = uppercase(/* <this> = label */))
+    <this>.log(name = "sum" + ":" + "a")
+    <this>.log(name = "sum" + ":" + "b")
+    return result
+  }
+}

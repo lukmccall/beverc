@@ -1,0 +1,96 @@
+// FILE: main.kt
+package test
+
+@Described
+class Named : Describable {
+  private class Describer : Describer<Named> {
+    override val typeName: String
+      field = "Named"
+
+    constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+    }
+
+    override fun describe(value: Named): String {
+      return buildString(builderAction = local fun StringBuilder.<anonymous>() {
+        $this$buildString.append(p0 = "Named") /*~> Unit */
+        $this$buildString.append(p0 = "(") /*~> Unit */
+        var first: Boolean = true
+        { // BLOCK
+          val tmp_0: Named = value
+          { // BLOCK
+            val name: String = "name"
+            val propertyValue: String = tmp_0.<get-name>()
+            when {
+              first.not() -> $this$buildString.append(p0 = ", ") /*~> Unit */
+            }
+            first = false
+            $this$buildString.append(p0 = name + "=" + propertyValue) /*~> Unit */
+          }
+        }
+        $this$buildString.append(p0 = ")") /*~> Unit */
+      }
+)
+    }
+  }
+
+  companion object Companion {
+    val describer: Describer<Named>
+      field = Describer()
+  }
+}
+
+@Described
+class Point : Describable {
+  private class Describer : Describer<Point> {
+    override val typeName: String
+      field = "Point"
+
+    constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+    }
+
+    override fun describe(value: Point): String {
+      return buildString(builderAction = local fun StringBuilder.<anonymous>() {
+        $this$buildString.append(p0 = "Point") /*~> Unit */
+        $this$buildString.append(p0 = "(") /*~> Unit */
+        var first: Boolean = true
+        { // BLOCK
+          val tmp_1: Point = value
+          { // BLOCK
+            val name: String = "x"
+            val propertyValue: Int = tmp_1.<get-x>()
+            when {
+              first.not() -> $this$buildString.append(p0 = ", ") /*~> Unit */
+            }
+            first = false
+            $this$buildString.append(p0 = name + "=" + propertyValue) /*~> Unit */
+          }
+          { // BLOCK
+            val name: String = "y"
+            val propertyValue: Int = tmp_1.<get-y>()
+            when {
+              first.not() -> $this$buildString.append(p0 = ", ") /*~> Unit */
+            }
+            first = false
+            $this$buildString.append(p0 = name + "=" + propertyValue) /*~> Unit */
+          }
+        }
+        $this$buildString.append(p0 = ")") /*~> Unit */
+      }
+)
+    }
+  }
+
+  companion object Companion {
+    val describer: Describer<Point>
+      field = Describer()
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+    }
+  }
+}

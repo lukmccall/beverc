@@ -1,0 +1,45 @@
+// box(): decodeFunctionTemplate
+fun String.rendering(date: Date, values: Map<String, Int>, items: List<String>, array: IntArray, x: Any?, n: Int, s: String?, y: String?, z: Boolean): String {
+  val all: HashMap<String, Int> = HashMap<String, Int>()
+  all.putAll(values)
+  all.merge("k", 1, ({ a: Int, b: Int -> a + b }) /* SAM_CONVERSION BiFunction<Any?, Any?, Int?> */)
+  run { // PLUSEQ
+    val <array>: IntArray = array
+    val <index_0>: Int = 1
+    <array>[<index_0>] = <array>[<index_0>] + 2
+  }
+  run { // PLUSEQ
+    val <receiver>: Date = date
+    <receiver>.setTime(<receiver>.getTime() + 1)
+  }
+  val joined: String = items.joinToString<String>(/* default */, /* default */, "!")
+  val range: String = when (n) {
+    0, 1 -> "small"
+    in 2 .. 4 -> "range"
+    !in 0 .. 9 -> "far"
+    else -> "near"
+  }
+  val type: String = when (x) {
+    null -> "null"
+    is String -> "string"
+    else -> "other"
+  }
+  val notNot: Boolean = !(!z)
+  val negative: Int = -n
+  val thread: String? = Thread.currentThread().getName()
+  val left: String = s ?: y ?: "z"
+  val right: String = s ?: (y ?: "z")
+  val thrown: String = s ?: throw IllegalStateException()
+  val quote: Char = '\''
+  val built: String = buildString {
+    this@buildString.append(this@rendering)
+    this@buildString.append(this@buildString.length)
+  }
+  val lengths: List<Int> = items.map<String, Int> lambda29@ { it: String ->
+    if (it.isEmpty()) {
+      return@lambda29 0
+    }
+    it.length
+  }
+  return "${joined} ${range} ${type} ${notNot} ${negative} ${thread} ${left} ${right} ${thrown} ${quote} ${built} ${lengths}"
+}

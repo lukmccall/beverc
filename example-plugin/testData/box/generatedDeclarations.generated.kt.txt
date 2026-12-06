@@ -1,0 +1,53 @@
+// FILE: main.kt
+package test
+
+class Greeter {
+  fun greet(prefix: String, name: String): String {
+    return buildString(builderAction = local fun StringBuilder.<anonymous>() {
+      $this$buildString.append(p0 = prefix) /*!! StringBuilder */.append(p0 = ' ') /*~> Unit */
+      $this$buildString.append(p0 = name) /*!! StringBuilder */.append(p0 = ' ') /*~> Unit */
+      $this$buildString.append(p0 = "(from " + 1 + ")") /*~> Unit */
+    }
+)
+  }
+
+  fun greet(prefix: String, name: String, times: Int): String {
+    return buildString(builderAction = local fun StringBuilder.<anonymous>() {
+      $this$buildString.append(p0 = prefix) /*!! StringBuilder */.append(p0 = ' ') /*~> Unit */
+      $this$buildString.append(p0 = name) /*!! StringBuilder */.append(p0 = ' ') /*~> Unit */
+      $this$buildString.append(p0 = times) /*!! StringBuilder */.append(p0 = ' ') /*~> Unit */
+      $this$buildString.append(p0 = "(from " + 2 + ")") /*~> Unit */
+    }
+)
+  }
+
+  @WithSibling
+  fun greet(name: String): String {
+    return <this>.greet(prefix = "Hello", name = name)
+  }
+
+  @WithSibling
+  fun greet(name: String, times: Int): String {
+    return <this>.greet(prefix = "Hello", name = name, times = times)
+  }
+}
+
+@Registered
+class Point {
+  fun registeredAs(): String {
+    return "registered as " + "test.Point"
+  }
+}
+
+// FILE: PointInfo.kt
+package beverc.generated
+
+object PointInfo {
+  val typeName: String
+    field = "Point"
+
+  private constructor() /* primary */ {
+    super/*Any*/()
+    /* <init>() */
+  }
+}

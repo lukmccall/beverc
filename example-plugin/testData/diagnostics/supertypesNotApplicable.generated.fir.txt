@@ -1,0 +1,5 @@
+FILE: main.kt
+    @R|beverc/example/Labeled|() public final class Conflict : R|beverc/example/Holder<kotlin/String>|, R|beverc/example/Label|, R|beverc/example/Outer.Comparer<test/Conflict>| {
+    }
+    @R|beverc/example/Labeled|() public final class Same : R|beverc/example/Holder<test/Same>|, R|beverc/example/Outer.Comparer<test/Same>|, R|beverc/example/Label| {
+    }

@@ -1,0 +1,9 @@
+FILE: main.kt
+    public final class X : R|kotlin/Any| {
+        public final fun makePoint(y: R|kotlin/Int|): R|test/Point|
+
+        public final fun registryName(): R|kotlin/String|
+
+        public final fun pointProperties(): R|kotlin/String|
+
+    }

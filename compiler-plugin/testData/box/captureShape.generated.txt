@@ -1,0 +1,21 @@
+// box(): decodeClassShape
+private class CodecShape<T> : com.example.Codec<T> {
+  constructor() /* primary */
+  abstract override val name: String
+  abstract override fun encode(value: T, out: StringBuilder)
+  abstract var hits: Int
+  open fun helper(vararg values: T): List<T>?
+  private external fun native(pointer: Long, @Splice rest: ParameterSplice): T
+}
+
+// box(): decodeClassShape
+interface HintShape<M> {
+  fun module(): M
+  val self: This
+}
+
+// box(): decodeClassShape
+private class CompanionShape<T> {
+  private constructor(seed: Int) /* primary */
+  abstract val codec: com.example.Codec<T>
+}

@@ -46,6 +46,8 @@ dependencies {
   testFixturesApi(libs.kotlin.test.framework)
   testFixturesApi(libs.kotlin.compiler)
   testFixturesRuntimeOnly(libs.junit)
+  // The dump handler decodes and renders the captured models.
+  testFixturesImplementation(project(":beverc-runtime"))
 
   bevercRuntime(project(":beverc-runtime"))
 

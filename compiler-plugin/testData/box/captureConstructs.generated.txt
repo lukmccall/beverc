@@ -1,0 +1,37 @@
+// box(): decodeFunctionTemplate
+fun <T : Comparable<T>> This.kitchenSink(@Splice prefix: String, @Splice limit: Int, items: List<T>, vararg extra: String, separator: String = ", "): String {
+  val sorted: List<T> = items.sorted<T>()
+  var count: Int = 0
+  val result: String = buildString {
+    this@buildString.append(prefix)
+    for (item in sorted) {
+      if (count >= limit) {
+        break
+      }
+      if (count > 0) {
+        this@buildString.append(separator)
+      }
+      this@buildString.append(item.toString())
+      count++
+    }
+  }
+  val kind: String = when {
+    count == 0 -> "empty"
+    count < limit -> "partial"
+    else -> "full"
+  }
+  val safe: String = try {
+    extra.joinToString<String>().ifEmpty<String, String?> { null } ?: "none"
+  } catch (e: IllegalStateException) {
+    throw IllegalArgumentException("unexpected", e)
+  } finally {
+    count += 0
+  }
+  var i: Int = 0
+  do {
+    i++
+  } while (i < 3)
+  val self: Any = this as Any
+  val isString: Boolean = self is String
+  return "${result}|${kind}|${safe}|${i}|${self.hashCode() != 0 || !isString}|${listOf<String>(*extra).size}|${Char(65)}|${1.5F}|${2L}"
+}

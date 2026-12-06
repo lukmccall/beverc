@@ -1,0 +1,6 @@
+// box(): decodeFunctionTemplate
+fun This.touch(point: com.example.Point): String {
+  this.setMember("counter", this.getMember("counter") + this.callMember("bump", 1))
+  val other: com.example.Point = newInstance("com.example.Point", 1) as com.example.Point
+  return "${point.getMember("x") + other.getMember("x")} ${this.getMember("label")} ${getObject("com.example.Registry").isInstance("com.example.Base")}"
+}

@@ -591,11 +591,24 @@ and suspend or inline templates.
   name and by structure. `advancedAccess.kt` covers generic classes and members, extension members, default and
   named arguments, and `forEachProperty`. `functionRefs.kt` covers `FunctionRef`. `shapes.kt` covers a feature
   generated from shapes in FIR and filled by templates in IR, all through the DSL. `generatedDeclarations.kt`
-  covers top-level classes, `ir { }`, `where`, and siblings called exactly through `generatedSibling`. The `.fir.txt` and `.ir.txt` dumps show
-  exactly what was generated.
+  covers top-level classes, `ir { }`, `where`, and siblings called exactly through `generatedSibling`.
+
+Next to each test, the dumps show only what the plugin generated, not the test's own code:
+
+- `*.generated.fir.txt` (example plugin): the generated FIR declarations, and the user classes that hold them or
+  got supertypes added.
+- `*.generated.kt.txt` (example plugin): the generated IR as Kotlin-like source: generated members with their
+  bodies, and the user functions whose bodies were replaced. The plugin's top-level functions are generated into
+  every compilation, so only tests marked `// DUMP_TOP_LEVEL_FUNCTIONS` include them.
+- `*.generated.txt` (capture tests): the model each `template(...)` and `shape(...)` call was replaced with,
+  decoded and rendered as Kotlin-like source: a template as the function or `template { }` lambda it was captured
+  from, a shape as the class it describes.
+- `example-plugin/testData/capturedModels.generated.txt`: the same rendering of every model baked into the example
+  plugin, read back from its compiled classes, one entry per `template(...)` / `shape(...)` call with its source line.
 
 To add a test, drop a `.kt` file into a `testData/box` or `testData/diagnostics` directory; the JUnit classes
-are regenerated on the next test run. `-PupdateTestData` rewrites the expected dumps from the actual output.
+are regenerated on the next test run. `-PupdateTestData` rewrites the expected dumps from the actual output and
+deletes the ones a test no longer produces. A dump whose `.kt` test is deleted or renamed fails `GeneratedDumpsTest`.
 
 [test-framework]: https://github.com/JetBrains/kotlin/blob/master/compiler/test-infrastructure/ReadMe.md
 [expo]: ../expo-modules-v2-android/compiler-plugin/beverc/README.md

@@ -1,0 +1,37 @@
+// FILE: main.kt
+package test
+
+class Account {
+  fun describe(): String {
+    return "Account" + "(" + "id, owner" + "): " + "id" + "=" + <this>.<get-id>()
+  }
+}
+
+class X {
+  fun makePoint(y: Int): Point {
+    return Point(x = <this>.<get-x>(), y = y)
+  }
+
+  fun pointProperties(): String {
+    return "Point(" + "x, y" + ")"
+  }
+
+  fun registryName(): String {
+    return Registry.<get-name>()
+  }
+
+  fun pointSum(point: Point): Int {
+    return point.<get-x>().plus(other = point.<get-y>())
+  }
+
+  fun toReplace(): String {
+    <this>.<set-counter>(<set-?> = <this>.<get-counter>().plus(other = 1))
+    val x: Int = <this>.<get-x>()
+    val point: Point = Point(x = x, y = 32)
+    return "x=" + x + " secret=" + <this>.<get-secret>() + " twice=" + <this>.twice(n = x) + " " + "counter=" + <this>.<get-counter>() + " point.y=" + point.<get-y>() + " " + "isPoint=" + point is Point + " isX=" + <this> is Point + " " + "registry=" + Registry.<get-name>() + " " + "helper=" + helper(a = x) + " greeting=" + <get-greeting>()
+  }
+
+  fun viaMirror(): Int {
+    return <this>.<get-x>().times(other = 3).plus(other = <this>.twice(n = 1))
+  }
+}
