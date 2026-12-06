@@ -2,6 +2,7 @@
 
 package beverc.example.handlers
 
+import beverc.compiler.handlers.checkGeneratedDump
 import beverc.example.services.ExampleTestDirectives
 import beverc.example.services.ExampleTestDirectives.DUMP_TOP_LEVEL_FUNCTIONS
 import org.jetbrains.kotlin.KtFakeSourceElementKind
@@ -47,8 +48,9 @@ class GeneratedFirDumpHandler(testServices: TestServices) : FirAnalysisHandler(t
     get() = listOf(ExampleTestDirectives)
 
   override fun processModule(module: TestModule, info: FirOutputArtifact) {
-    val withTopLevelFunctions = DUMP_TOP_LEVEL_FUNCTIONS in module.directives
+    // A module and the modules it depends on (`dependsOn`, multiplatform) come as one artifact, a part per module.
     for (part in info.partsForDependsOnModules) {
+      val withTopLevelFunctions = DUMP_TOP_LEVEL_FUNCTIONS in part.module.directives
       val testFiles = part.firFilesByTestFile.filterKeys { !it.isAdditional }.values
       val generatedFiles =
         FrontendFilesForPluginsGenerationPipelinePhase.createFilesWithGeneratedDeclarations(part.session)
@@ -58,7 +60,7 @@ class GeneratedFirDumpHandler(testServices: TestServices) : FirAnalysisHandler(t
       try {
         for (file in testFiles + generatedFiles) {
           val rendered = renderGenerated(file, part.session, withTopLevelFunctions) ?: continue
-          val builder = dumper.builderForModule(module)
+          val builder = dumper.builderForModule(part.module)
           if (builder.isNotEmpty()) builder.appendLine()
           builder.append(rendered)
         }
@@ -70,13 +72,8 @@ class GeneratedFirDumpHandler(testServices: TestServices) : FirAnalysisHandler(t
 
   override fun processAfterAllModules(someAssertionWasFailed: Boolean) {
     val expectedFile = testServices.moduleStructure.originalTestDataFiles.first().withExtension(DUMP_EXTENSION)
-    if (dumper.isEmpty()) {
-      assertions.assertFileDoesntExist(expectedFile) {
-        "The plugin generated nothing, but ${expectedFile.name} exists."
-      }
-    } else {
-      assertions.assertEqualsToFile(expectedFile, dumper.generateResultingDump())
-    }
+    val dump = if (dumper.isEmpty()) null else dumper.generateResultingDump()
+    assertions.checkGeneratedDump(expectedFile, dump, someAssertionWasFailed)
   }
 
   /** The generated declarations of [file] and the classes holding them, or `null` when there are none. */

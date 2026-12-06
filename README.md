@@ -607,7 +607,8 @@ Next to each test, the dumps show only what the plugin generated, not the test's
   plugin, read back from its compiled classes, one entry per `template(...)` / `shape(...)` call with its source line.
 
 To add a test, drop a `.kt` file into a `testData/box` or `testData/diagnostics` directory; the JUnit classes
-are regenerated on the next test run. `-PupdateTestData` rewrites the expected dumps from the actual output.
+are regenerated on the next test run. `-PupdateTestData` rewrites the expected dumps from the actual output and
+deletes the ones a test no longer produces. A dump whose `.kt` test is deleted or renamed fails `GeneratedDumpsTest`.
 
 [test-framework]: https://github.com/JetBrains/kotlin/blob/master/compiler/test-infrastructure/ReadMe.md
 [expo]: ../expo-modules-v2-android/compiler-plugin/beverc/README.md

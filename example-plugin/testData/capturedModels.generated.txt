@@ -1,4 +1,4 @@
-// FILE: Described.kt
+// FILE: beverc/example/Described.kt
 
 // Described.kt:65: decodeClassShape
 private interface DescribableShape : beverc.example.Describable {}
@@ -43,7 +43,7 @@ template { @Splice newDescriber: FunctionRef ->
   callRef(newDescriber)
 }
 
-// FILE: ExamplePlugin.kt
+// FILE: beverc/example/ExamplePlugin.kt
 
 // ExamplePlugin.kt:48: decodeFunctionTemplate
 fun This.greet(@Splice className: String, name: String = "stranger"): String {
@@ -53,7 +53,7 @@ fun This.greet(@Splice className: String, name: String = "stranger"): String {
 // ExamplePlugin.kt:49: decodeFunctionTemplate
 fun This.introduce(@Splice excitement: Int): String {
   return buildString {
-    this@buildString.append(this.toString())
+    this@buildString.append(this@introduce.toString())
     this@buildString.append(" says hi")
     repeat(excitement) { it: Int -> this@buildString.append('!') }
   }
@@ -139,14 +139,14 @@ template { self: This ->
   val box: Dynamic = newInstance("test.Box", 21)
   val doubled: Dynamic = box.callMember("map") { v: Int -> v * 2 }
   val wrapped: Dynamic = callFunction("test.wrap", "w")
-  listOf<Any>(doubled.getMember("value"), box.callMember("describe"), box.callMember("describe", arg("suffix", "?")), "hi".callFunction("test.shout"), "hi".callFunction("test.shout", 3), "abc".getProperty("test.doubleLength"), self.callMember("tag", "x"), self.getMember("doubled", 5), wrapped.getMember("value")).joinToString<Any>(" ")
+  listOf<Any>(doubled.getMember("value"), box.callMember("describe"), box.callMember("describe", arg("suffix", "?")), "hi".callFunction("test.shout"), "hi".callFunction("test.shout", 3), "abc".getProperty("test.doubleLength"), self.callMember("tag", extensionReceiver = "x"), self.getMember("doubled", extensionReceiver = 5), wrapped.getMember("value")).joinToString<Any>(" ")
 }
 
 // ExamplePlugin.kt:134: decodeLambdaTemplate
 template { self: This ->
   val box: test.Box<String> = newInstance("test.Box", "v") as test.Box<String>
   with<This, String>(self) {
-    this@with.callMember("tag", "x") + this@with.getMember("doubled", 4)
+    this@with.callMember("tag", extensionReceiver = "x") + this@with.getMember("doubled", extensionReceiver = 4)
   } + " " + box.callMember("describe", arg("suffix", "?")) + " " + box.callMember<Int>("map") { it: String -> it.length + 1 }.getMember("value")
 }
 
@@ -265,7 +265,7 @@ fun platformInfo(): String {
   return "${out != null}:${type.java.getName()}"
 }
 
-// FILE: Generated.kt
+// FILE: beverc/example/Generated.kt
 
 // Generated.kt:74: decodeClassShape
 object RegistrationShape {

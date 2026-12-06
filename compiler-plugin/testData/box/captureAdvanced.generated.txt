@@ -1,10 +1,10 @@
 // box(): decodeFunctionTemplate
 fun This.advanced(box: com.example.Box<Int>): String {
-  val parts: MutableList<String> = mutableListOf<String>(box.callMember("describe", arg("suffix", "?")), box.callMember("describe", "a", "b"), this.callMember("tag", "x"))
+  val parts: MutableList<String> = mutableListOf<String>(box.callMember("describe", arg("suffix", "?")), box.callMember("describe", "a", "b"), this.callMember("tag", extensionReceiver = "x"))
   parts += box.callMember<String>("map") { it: Int -> it.toString() }.callMember("describe")
   parts += box.callMember("describe", arg("prefix", "p"))
   parts += "s".callFunction("com.example.shout", 2)
-  parts += this.callMember("tag", "y")
+  parts += this.callMember("tag", extensionReceiver = "y")
   this.forEachProperty { name, value ->
     parts += "${name}=${value}"
   }
@@ -12,4 +12,15 @@ fun This.advanced(box: com.example.Box<Int>): String {
 }
 
 // box(): decodeFunctionTemplate
-// (the same model as above)
+fun This.advanced(box: com.example.Box<Int>): String {
+  val parts: MutableList<String> = mutableListOf<String>(box.callMember("describe", arg("suffix", "?")), box.callMember("describe", "a", "b"), this.callMember("tag", extensionReceiver = "x"))
+  parts += box.callMember<String>("map") { it: Int -> it.toString() }.callMember("describe")
+  parts += box.callMember("describe", arg("prefix", "p"))
+  parts += "s".callFunction("com.example.shout", 2)
+  parts += this.callMember("tag", extensionReceiver = "y")
+  this.forEachProperty { name, value ->
+    parts += "${name}=${value}"
+  }
+  return parts.joinToString<String>()
+}
+

@@ -33,7 +33,7 @@ import org.jetbrains.kotlin.test.utils.withExtension
  *
  *     // box(): decodeFunctionTemplate
  *     fun greeting(name: String): String {
- *       return "Hello, ${'$'}{name}!"
+ *       return "Hello, ${name}!"
  *     }
  */
 class CapturedModelsDumpHandler(
@@ -43,14 +43,15 @@ class CapturedModelsDumpHandler(
   private val dumper = MultiModuleInfoDumper("// MODULE: %s")
 
   override fun processModule(module: TestModule, info: IrBackendInput) {
+    // The files of the modules this one `dependsOn` (multiplatform) are compiled with it: each goes under its own
+    // module.
     val irFiles = info.irModuleFragment.files
       .groupWithTestFiles(testServices, ordered = true)
-      .filter { (owner, _) -> owner != null && owner.first == module && !owner.second.isAdditional }
-      .map { it.second }
-    for (irFile in irFiles) {
+      .mapNotNull { (owner, irFile) -> owner?.takeUnless { it.second.isAdditional }?.let { it.first to irFile } }
+    for ((fileModule, irFile) in irFiles) {
       val calls = irFile.loweredIntrinsics()
       if (calls.isEmpty()) continue
-      val builder = dumper.builderForModule(module)
+      val builder = dumper.builderForModule(fileModule)
       if (irFiles.size > 1) builder.appendLine("// FILE: ${irFile.fileEntry.name.substringAfterLast('/')}")
       for (call in calls) builder.appendLine(call)
     }
@@ -58,13 +59,8 @@ class CapturedModelsDumpHandler(
 
   override fun processAfterAllModules(someAssertionWasFailed: Boolean) {
     val expectedFile = testServices.moduleStructure.originalTestDataFiles.first().withExtension(DUMP_EXTENSION)
-    if (dumper.isEmpty()) {
-      assertions.assertFileDoesntExist(expectedFile) {
-        "The plugin generated nothing, but ${expectedFile.name} exists."
-      }
-    } else {
-      assertions.assertEqualsToFile(expectedFile, dumper.generateResultingDump())
-    }
+    val dump = if (dumper.isEmpty()) null else dumper.generateResultingDump()
+    assertions.checkGeneratedDump(expectedFile, dump, someAssertionWasFailed)
   }
 
   companion object {
@@ -77,7 +73,6 @@ private val INTRINSICS_PACKAGE = FqName("beverc.internal")
 /** Each `beverc.internal.decode*` call in this file, rendered with the declaration it is in and its decoded model. */
 private fun IrFile.loweredIntrinsics(): List<String> = buildList {
   val owners = ArrayDeque<IrDeclarationWithName>()
-  val seen = HashSet<String>()
   acceptChildrenVoid(object : IrVisitorVoid() {
     override fun visitElement(element: IrElement) {
       // Lambdas and local variables are not owners: a call inside one is reported for the declaration around it.
@@ -87,25 +82,25 @@ private fun IrFile.loweredIntrinsics(): List<String> = buildList {
         else -> null
       }
       if (owner != null) owners.addLast(owner)
-      if (element is IrCall) element.renderIfLowered(owners.lastOrNull(), seen)?.let(::add)
+      if (element is IrCall) element.renderIfLowered(owners.lastOrNull())?.let(::add)
       element.acceptChildrenVoid(this)
       if (owner != null) owners.removeLast()
     }
   })
 }
 
-/** The call and its model; a model already in [seen] (the same template used twice) is not repeated. */
-private fun IrCall.renderIfLowered(owner: IrDeclarationWithName?, seen: MutableSet<String>): String? {
+/** The call and its model, if this is a call of a `decode*` intrinsic with the constant parts the plugin builds. */
+private fun IrCall.renderIfLowered(owner: IrDeclarationWithName?): String? {
   val callee = symbol.owner
-  if (callee.kotlinFqName.parent() != INTRINSICS_PACKAGE) return null
-  val encoded = (arguments.last() as IrVararg).elements.joinToString("") { (it as IrConst).value as String }
+  val name = callee.name.asString()
+  if (callee.kotlinFqName.parent() != INTRINSICS_PACKAGE || name !in KotlinLikeModelRenderer.INTRINSICS) return null
+  val parts = (arguments.lastOrNull() as? IrVararg)?.elements ?: return null
+  val encoded = parts.map { part -> (part as? IrConst)?.value as? String ?: return null }.joinToString("")
   // The values a template lambda captured, passed alongside its model.
   val captured = if (arguments.size > 1) "(captured = ${arguments.first()!!.dumpKotlinLike().trim()})" else ""
   val location = owner?.let { if (it is IrFunction) "${it.qualifiedName}()" else it.qualifiedName } ?: "<file>"
-  val header = "// $location: ${callee.name}$captured"
-  if (!seen.add(encoded)) return "$header\n// (the same model as above)\n"
-  val model = KotlinLikeModelRenderer.renderIntrinsic(callee.name.asString(), encoded)
-  return "$header\n$model\n"
+  val model = KotlinLikeModelRenderer.renderIntrinsic(name, encoded)
+  return "// $location: $name$captured\n$model\n"
 }
 
 /** `Outer.Inner.name`: the names of the declarations around this one in its file, without the package. */

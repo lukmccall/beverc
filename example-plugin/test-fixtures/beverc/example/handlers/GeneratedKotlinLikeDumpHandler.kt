@@ -1,5 +1,6 @@
 package beverc.example.handlers
 
+import beverc.compiler.handlers.checkGeneratedDump
 import beverc.example.services.ExampleTestDirectives
 import beverc.example.services.ExampleTestDirectives.DUMP_TOP_LEVEL_FUNCTIONS
 import org.jetbrains.kotlin.fir.backend.FirMetadataSource
@@ -11,6 +12,7 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrBody
 import org.jetbrains.kotlin.ir.util.FakeOverridesStrategy
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
 import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
@@ -50,11 +52,12 @@ class GeneratedKotlinLikeDumpHandler(
     get() = listOf(ExampleTestDirectives)
 
   override fun processModule(module: TestModule, info: IrBackendInput) {
-    val withTopLevelFunctions = DUMP_TOP_LEVEL_FUNCTIONS in module.directives
+    // The files of the modules this one `dependsOn` (multiplatform) are compiled with it: each goes under its own
+    // module. Files the plugin generated have no test file.
     val irFiles = info.irModuleFragment.files
       .groupWithTestFiles(testServices, ordered = true)
-      .filterNot { (owner, _) -> owner != null && (owner.first != module || owner.second.isAdditional) }
-      .map { it.second }
+      .filterNot { (owner, _) -> owner?.second?.isAdditional == true }
+      .map { (owner, irFile) -> (owner?.first ?: module) to irFile }
 
     val options = KotlinLikeDumpOptions(
       printFileName = true,
@@ -65,23 +68,20 @@ class GeneratedKotlinLikeDumpHandler(
       inferElseBranches = true,
     )
 
-    for (irFile in irFiles) {
+    for ((fileModule, irFile) in irFiles) {
       val generated = irFile.generatedDeclarationsOnly()
-      if (!withTopLevelFunctions) generated.declarations.removeAll { it is IrSimpleFunction && it.isPluginGenerated() }
+      if (DUMP_TOP_LEVEL_FUNCTIONS !in fileModule.directives) {
+        generated.declarations.removeAll { it is IrSimpleFunction && it.isPluginGenerated() }
+      }
       if (generated.declarations.isEmpty()) continue
-      dumper.builderForModule(module.name).append(generated.dumpKotlinLike(options).tidy())
+      dumper.builderForModule(fileModule).append(generated.dumpKotlinLike(options).tidy())
     }
   }
 
   override fun processAfterAllModules(someAssertionWasFailed: Boolean) {
     val expectedFile = testServices.moduleStructure.originalTestDataFiles.first().withExtension(DUMP_EXTENSION)
-    if (dumper.isEmpty()) {
-      assertions.assertFileDoesntExist(expectedFile) {
-        "The plugin generated nothing, but ${expectedFile.name} exists."
-      }
-    } else {
-      assertions.assertEqualsToFile(expectedFile, dumper.generateResultingDump())
-    }
+    val dump = if (dumper.isEmpty()) null else dumper.generateResultingDump()
+    assertions.checkGeneratedDump(expectedFile, dump, someAssertionWasFailed)
   }
 
   companion object {
@@ -124,13 +124,21 @@ private fun IrDeclarationContainer.pruneNonGenerated(withPluginSupertypes: Set<F
 
 private fun IrDeclaration.isPluginGenerated(): Boolean = origin is IrDeclarationOrigin.GeneratedByPlugin
 
-/** The plugin builds the bodies and initializers it generates at [SYNTHETIC_OFFSET]; the user's have real offsets. */
-private fun IrDeclaration.hasPluginBody(): Boolean = when (this) {
-  is IrFunction -> body?.startOffset == SYNTHETIC_OFFSET
-  is IrProperty -> backingField?.initializer?.startOffset == SYNTHETIC_OFFSET ||
-    listOfNotNull(getter, setter).any { it.hasPluginBody() }
+/**
+ * Whether the plugin replaced the body or initializer of this declaration the user wrote. beverc's helpers build them
+ * at [SYNTHETIC_OFFSET]; the user's have real offsets. The compiler also builds bodies without one (data class and
+ * enum members, delegation): those declarations are not [IrDeclarationOrigin.DEFINED].
+ */
+private fun IrDeclaration.hasPluginBody(): Boolean = origin == IrDeclarationOrigin.DEFINED && when (this) {
+  is IrFunction -> body.isBuiltByPlugin()
+  // Accessors are checked by the property's origin: a default one is not DEFINED.
+  is IrProperty -> backingField?.initializer.isBuiltByPlugin() ||
+    listOfNotNull(getter, setter).any { it.body.isBuiltByPlugin() }
   else -> false
 }
+
+/** A negative offset: [SYNTHETIC_OFFSET], or `UNDEFINED_OFFSET` of a body built by hand in an `ir { }` block. */
+private fun IrBody?.isBuiltByPlugin(): Boolean = this != null && startOffset < 0
 
 private val DEFAULT_ACCESSOR = Regex("""\n[ \t]*(override )?[gs]et(?=\n)""")
 private val BLANK_LINES = Regex("""\n([ \t]*\n)+""")

@@ -45,7 +45,9 @@ dependencies {
   testFixturesApi(libs.kotlin.compiler)
   testFixturesRuntimeOnly(libs.junit)
 
-  // CapturedModelsTest renders this plugin's captured models with the capture tests' Kotlin-like renderer.
+  // The dump handlers share checkGeneratedDump with the capture tests, and CapturedModelsTest renders this plugin's
+  // captured models with their Kotlin-like renderer.
+  testFixturesImplementation(testFixtures(project(":compiler-plugin")))
   testImplementation(testFixtures(project(":compiler-plugin")))
 
   testArtifacts(libs.kotlin.stdlib)
