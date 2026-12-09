@@ -1,4 +1,6 @@
 pluginManagement {
+  // Convention plugins: `beverc.compiler-tests`.
+  includeBuild("build-logic")
   repositories {
     mavenCentral()
     gradlePluginPortal()
