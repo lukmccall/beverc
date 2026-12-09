@@ -1,0 +1,44 @@
+// FILE: main.kt
+package test
+
+@Quoted
+@Tag(value = "quoted")
+class Sample : Base {
+  private var label: String = "initial"
+  private /* static field */ var COUNTER: Int = 7
+  override fun kind(): String {
+    return "realized"
+  }
+
+  private fun times(n: Int): Int {
+    return n.times(other = 10)
+  }
+
+  fun build(): String {
+    var log: String = "start"
+    log = log.plus(other = " step1")
+    log = log.plus(other = " step2")
+    log = log.plus(other = " sum=").plus(other = sum(/* <this> = listOf<Int>(elements = [1, 2]) */))
+    log = log.plus(other = " ").plus(other = "hi")
+    log = log.plus(other = " class=").plus(other = <get-java><String>(/* <this> = String::class */).getSimpleName())
+    val value: Any? = "coerced"
+    log = log.plus(other = " ").plus(other = <this>.echo(value = value as String))
+    return log
+  }
+
+  fun callAdded(): String {
+    return "times=" + <this>.times(n = 4)
+  }
+
+  fun fields(): String {
+    val before: String = <this>.#label
+    <this>.#label = "changed"
+    #COUNTER = #COUNTER.plus(other = 1)
+    return before + "->" + <this>.#label + " counter=" + #COUNTER
+  }
+
+  fun resolve(): String {
+    <this>.#hits = 5
+    return <this>.orDefault(value = null).plus(other = " ").plus(other = <this>.typeName<String>()).plus(other = " ").plus(other = Holder<String>(value = "v").<get-value>())
+  }
+}

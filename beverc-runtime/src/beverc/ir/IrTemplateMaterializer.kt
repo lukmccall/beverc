@@ -296,7 +296,9 @@ internal class IrTemplateMaterializer(
   /** Conservative class-level check (type arguments and type parameters are not checked). */
   private fun isAssignable(from: IrType, to: IrType): Boolean {
     val toClass = to.classOrNull ?: return true
-    if (from.isNothing() || from.isNullableNothing()) return true
+    if (from.isNothing()) return true
+    // `null` fits only where null is allowed.
+    if (from.isNullableNothing()) return to.isMarkedNullable()
     if (from.isMarkedNullable() && !to.isMarkedNullable()) return false
     val fromClass = from.classOrNull ?: return true
     return fromClass == toClass || from.isSubtypeOfClass(toClass)
@@ -632,7 +634,10 @@ internal class IrTemplateMaterializer(
     val explicitTypeArguments: List<IrType>,
     val expectedType: IrType?,
   ) {
-    fun render() = (positional.map { it.type.render() } + named.map { "${it.first} = ${it.second.type.render()}" }).joinToString()
+    fun render(): String {
+      val typeArguments = listOfNotNull(explicitTypeArguments.takeIf { it.isNotEmpty() }?.joinToString(", ", "<", ">") { it.render() })
+      return (typeArguments + positional.map { it.type.render() } + named.map { "${it.first} = ${it.second.type.render()}" }).joinToString()
+    }
   }
 
   /** A chosen callee with an argument (or `null` = default) for each of its parameters and inferred type arguments. */
@@ -796,9 +801,19 @@ internal class IrTemplateMaterializer(
         val jvmField = properties.singleOrNull()?.let { (it.resolveFakeOverride() ?: it).backingField }
           ?.takeIf { it.hasAnnotation(JVM_FIELD) && extensionReceiver == null }
         if (jvmField != null) {
-          checkAccessible(properties.single(), owner, "property '$name'")
-          if (isSet) IrSetFieldImpl(o, o, jvmField.symbol, receiver, positional.single(), builtIns.unitType)
-          else IrGetFieldImpl(o, o, jvmField.symbol, jvmField.type, receiver)
+          val property = properties.single()
+          checkAccessible(property, owner, "property '$name'")
+          if (isSet) {
+            // What the setter's parameter would check: a writable property, and a value of its type.
+            if (!property.isVar) fail("property '$name' of ${owner.kotlinFqNameOrUnknown()} is not a `var`")
+            val value = positional.single()
+            if (!isAssignable(value.type, jvmField.type)) {
+              fail("property '$name' of ${owner.kotlinFqNameOrUnknown()} has type ${jvmField.type.render()}, but the template assigns ${value.type.render()}")
+            }
+            IrSetFieldImpl(o, o, jvmField.symbol, receiver, value, builtIns.unitType)
+          } else {
+            IrGetFieldImpl(o, o, jvmField.symbol, jvmField.type, receiver)
+          }
         } else if (accessors.isEmpty()) {
           val property = properties.first()
           val field = property.backingField
@@ -959,8 +974,11 @@ internal class IrTemplateMaterializer(
     }
     val variables = (classTypeParameters + ownTypeParameters).toSet()
     val bindings = HashMap<IrTypeParameterSymbol, IrType>()
-    if (args.explicitTypeArguments.size == ownTypeParameters.size) {
-      ownTypeParameters.zip(args.explicitTypeArguments).forEach { (p, a) -> bindings[p] = a }
+    if (args.explicitTypeArguments.isNotEmpty()) {
+      // As in Kotlin: a function's own type parameters, a constructor's class type parameters (`Box<Int>(1)`).
+      val explicitParameters = if (target is IrConstructor) classTypeParameters + ownTypeParameters else ownTypeParameters
+      if (args.explicitTypeArguments.size != explicitParameters.size) return null
+      explicitParameters.zip(args.explicitTypeArguments).forEach { (p, a) -> bindings[p] = a }
     }
     parameters.forEachIndexed { index, parameter ->
       val argument = assigned[index] ?: return@forEachIndexed

@@ -303,3 +303,94 @@ template { self: This, @Splice sibling: FunctionRef ->
     p.value
   })
 }
+
+// FILE: beverc/example/Quoted.kt
+
+// Quoted.kt:62: decodeLambdaTemplate
+template {
+  newInstance("beverc.example.Tag", "quoted")
+}
+
+// Quoted.kt:66: decodeLambdaTemplate
+template {
+  "initial"
+}
+
+// Quoted.kt:70: decodeLambdaTemplate
+template {
+  7
+}
+
+// Quoted.kt:76: decodeLambdaTemplate
+template { n: Int ->
+  n * 10
+}
+
+// Quoted.kt:80: decodeLambdaTemplate
+template {
+  "realized"
+}
+
+// Quoted.kt:85: decodeLambdaTemplate
+template {
+  "start"
+}
+
+// Quoted.kt:87: decodeLambdaTemplate
+template {
+  1
+}
+
+// Quoted.kt:87: decodeLambdaTemplate
+template {
+  2
+}
+
+// Quoted.kt:89: decodeLambdaTemplate
+template { @Splice logRef: ExprRef ->
+  refSet(logRef, refGet(logRef) + " step1")
+}
+
+// Quoted.kt:90: decodeLambdaTemplate
+template { @Splice logRef: ExprRef ->
+  refSet(logRef, refGet(logRef) + " step2")
+}
+
+// Quoted.kt:92: decodeLambdaTemplate
+template {
+  "hi"
+}
+
+// Quoted.kt:94: decodeLambdaTemplate
+template { self: This, @Splice steps: ExprListRef, @Splice logRef: ExprRef, @Splice numbers: ExprListRef, @Splice greeting: ExprRef, @Splice string: TypeRef ->
+  listRun(steps)
+  refSet(logRef, refGet(logRef) + " sum=" + listOf<Int>(*listSpread(numbers)).sum())
+  refSet(logRef, refGet(logRef) + " " + refGet(greeting))
+  refSet(logRef, refGet(logRef) + " class=" + typeJavaClass(string).getSimpleName())
+  val value: Any? = "coerced"
+  refSet(logRef, refGet(logRef) + " " + self.callMember("echo", value.coerce(string)))
+}
+
+// Quoted.kt:102: decodeLambdaTemplate
+template { @Splice logRef: ExprRef ->
+  refGet(logRef)
+}
+
+// Quoted.kt:108: decodeLambdaTemplate
+template { self: This, @Splice labelRef: FieldRef, @Splice counterRef: FieldRef ->
+  val before: String = self.fieldGet(labelRef)
+  self.fieldSet(labelRef, "changed")
+  fieldSet(counterRef, fieldGet(counterRef) + 1)
+  "${before}->${self.fieldGet(labelRef)} counter=${fieldGet(counterRef)}"
+}
+
+// Quoted.kt:118: decodeLambdaTemplate
+template { self: This, @Splice timesRef: FunctionRef ->
+  "times=${self.callRef(timesRef, 4)}"
+}
+
+// Quoted.kt:123: decodeLambdaTemplate
+template { self: This, @Splice string: TypeRef ->
+  self.setMember("hits", 5)
+  self.callMember("orDefault", null) + " " + self.callMember("typeName", typeArgs(string)) + " " + newInstance("test.Holder", typeArgs(string), "v").getMember("value")
+}
