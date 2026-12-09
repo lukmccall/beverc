@@ -1,10 +1,10 @@
 package beverc.ir
 
-import beverc.BevercInternalApi
 import beverc.internal.toVariance
 import org.jetbrains.kotlin.ir.util.hasDefaultValue
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import beverc.model.*
+import beverc.plugin.findClassByName
 import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -125,7 +125,6 @@ public object IrTemplates {
  * [scopeFunction] is the function whose parameters, type parameters and receiver the template sees (null in a
  * field initializer); [scopeParent] is the parent of locals and lambdas the template creates.
  */
-@OptIn(BevercInternalApi::class)
 internal class IrTemplateMaterializer(
   private val context: IrPluginContext,
   private val scopeFunction: IrFunction?,
@@ -528,9 +527,9 @@ internal class IrTemplateMaterializer(
         // The last statement of a value block is its value: keep it.
         val statements = if (blockType.isUnit()) tidy(materialized) else tidy(materialized.dropLast(1)) + materialized.takeLast(1)
         if (t.isComposite) {
-          IrCompositeImpl(o, o, type(t.type), origin(t.origin)).also { it.statements.addAll(statements) }
+          IrCompositeImpl(o, o, blockType, origin(t.origin)).also { it.statements.addAll(statements) }
         } else {
-          IrBlockImpl(o, o, type(t.type), origin(t.origin), statements)
+          IrBlockImpl(o, o, blockType, origin(t.origin), statements)
         }
       }
       is TExpr.When -> whenExpression(t)
@@ -598,8 +597,11 @@ internal class IrTemplateMaterializer(
   private fun namedClass(fqName: String): IrClassSymbol =
     findNamedClass(fqName) ?: fail("class '$fqName' is not available in this compilation")
 
-  private fun findNamedClass(fqName: String): IrClassSymbol? = symbols.namedClasses.getOrPut(fqName) {
-    ClassNames.firstResolved(fqName) { finder.findClass(ClassId.fromString(it)) }
+  private fun findNamedClass(fqName: String): IrClassSymbol? {
+    // Not `getOrPut`: it would look up a name that has no class again on every call.
+    val namedClasses = symbols.namedClasses
+    if (fqName in namedClasses) return namedClasses[fqName]
+    return finder.findClassByName(fqName).also { namedClasses[fqName] = it }
   }
 
   /** The name of a dynamic access: a string constant, or a splice (a value captured by a template lambda). */
@@ -891,7 +893,7 @@ internal class IrTemplateMaterializer(
   private fun resolve(description: String, candidates: List<IrFunction>, args: CallArguments): Resolved {
     val applicable = candidates.mapNotNull { tryResolve(it, args) }
     val chosen = applicable.singleOrNull()
-      ?: applicable.filter { it.exact }.singleOrNull()
+      ?: applicable.singleOrNull { it.exact }
       ?: fail(
         if (applicable.isEmpty()) {
           "no '$description' accepting (${args.render()})" +
@@ -1188,32 +1190,28 @@ internal class IrTemplateMaterializer(
   /** `p` of the enclosing forEachParameter / mapParameters -> the parameter it currently stands for. */
   private val parameterBindings = HashMap<Int, Pair<Int, IrValueParameter>>()
 
-  private fun forEachParameterOf(local: Int, action: () -> Unit) {
-    regularParameters.forEachIndexed { index, parameter ->
+  /** [transform] once per parameter of the target function, with [local] bound to that parameter. */
+  private fun <T> mapParametersOf(local: Int, transform: () -> T): List<T> =
+    regularParameters.mapIndexed { index, parameter ->
       parameterBindings[local] = index to parameter
-      action()
-    }
-    parameterBindings.remove(local)
-  }
+      transform()
+    }.also { parameterBindings.remove(local) }
 
   private fun forEachParameter(t: TExpr.ForEachParameter): IrExpression {
     val o = SYNTHETIC_OFFSET
-    val blocks = mutableListOf<IrStatement>()
-    forEachParameterOf(t.parameterLocal) {
-      blocks += IrBlockImpl(o, o, builtIns.unitType, null, t.body.map(::statement))
+    val blocks = mapParametersOf(t.parameterLocal) {
+      IrBlockImpl(o, o, builtIns.unitType, null, t.body.map(::statement))
     }
     return IrBlockImpl(o, o, builtIns.unitType, null, blocks)
   }
 
   private fun mapParameters(t: TExpr.MapParameters): List<IrExpression> {
     val o = SYNTHETIC_OFFSET
-    val results = mutableListOf<IrExpression>()
-    forEachParameterOf(t.parameterLocal) {
+    return mapParametersOf(t.parameterLocal) {
       val statements = t.statements.map(::statement)
       val result = expr(t.result)
-      results += if (statements.isEmpty()) result else IrBlockImpl(o, o, result.type, null, statements + result)
+      if (statements.isEmpty()) result else IrBlockImpl(o, o, result.type, null, statements + result)
     }
-    return results
   }
 
   private fun targetInfo(t: TExpr.TargetInfo): IrExpression {

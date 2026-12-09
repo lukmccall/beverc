@@ -27,9 +27,7 @@ import org.jetbrains.kotlin.test.directives.model.DirectivesContainer
 import org.jetbrains.kotlin.test.model.BackendKind
 import org.jetbrains.kotlin.test.model.TestModule
 import org.jetbrains.kotlin.test.services.TestServices
-import org.jetbrains.kotlin.test.services.moduleStructure
 import org.jetbrains.kotlin.test.utils.MultiModuleInfoDumper
-import org.jetbrains.kotlin.test.utils.withExtension
 
 /**
  * Dumps the IR the plugin generated, as Kotlin-like source, into `*.generated.kt.txt` (the same narrowing as
@@ -79,9 +77,7 @@ class GeneratedKotlinLikeDumpHandler(
   }
 
   override fun processAfterAllModules(someAssertionWasFailed: Boolean) {
-    val expectedFile = testServices.moduleStructure.originalTestDataFiles.first().withExtension(DUMP_EXTENSION)
-    val dump = if (dumper.isEmpty()) null else dumper.generateResultingDump()
-    assertions.checkGeneratedDump(expectedFile, dump, someAssertionWasFailed)
+    testServices.checkGeneratedDump(DUMP_EXTENSION, dumper, someAssertionWasFailed)
   }
 
   companion object {

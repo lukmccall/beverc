@@ -1,6 +1,7 @@
 package beverc.plugin
 
 import beverc.model.ClassNames
+import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.fir.FirSession
@@ -12,6 +13,7 @@ import org.jetbrains.kotlin.fir.declarations.FirProperty
 import org.jetbrains.kotlin.fir.declarations.FirRegularClass
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -19,6 +21,7 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.isFakeOverride
 import org.jetbrains.kotlin.name.ClassId
@@ -92,9 +95,11 @@ internal fun FirClassSymbol<*>.toClassInfo(): ClassInfo {
   )
 }
 
-internal fun FirSession.findClassInfo(fqName: String): ClassInfo? =
-  ClassNames.firstResolved(fqName) { symbolProvider.getClassLikeSymbolByClassId(ClassId.fromString(it)) as? FirRegularClassSymbol }
-    ?.toClassInfo()
+/** The class named [fqName] (a fully qualified name or a class id, see [ClassNames]) in this compilation, if it is an [S]. */
+internal inline fun <reified S : FirClassLikeSymbol<*>> FirSession.findClassByName(fqName: String): S? =
+  ClassNames.firstResolved(fqName) { symbolProvider.getClassLikeSymbolByClassId(ClassId.fromString(it)) as? S }
+
+internal fun FirSession.findClassInfo(fqName: String): ClassInfo? = findClassByName<FirRegularClassSymbol>(fqName)?.toClassInfo()
 
 // ------------------------------------------------------------------------------------------------ IR
 
@@ -116,7 +121,8 @@ private fun IrDeclaration.isDeclaredMember(): Boolean {
       origin != IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER
 }
 
-internal fun IrPluginContext.findClassInfo(fqName: String): ClassInfo? {
-  val finder = finderForBuiltins()
-  return ClassNames.firstResolved(fqName) { finder.findClass(ClassId.fromString(it)) }?.owner?.toClassInfo()
-}
+/** The class named [fqName] (a fully qualified name or a class id, see [ClassNames]) in this compilation. */
+internal fun DeclarationFinder.findClassByName(fqName: String): IrClassSymbol? =
+  ClassNames.firstResolved(fqName) { findClass(ClassId.fromString(it)) }
+
+internal fun IrPluginContext.findClassInfo(fqName: String): ClassInfo? = finderForBuiltins().findClassByName(fqName)?.owner?.toClassInfo()

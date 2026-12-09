@@ -1,6 +1,11 @@
 package beverc.compiler.handlers
 
 import org.jetbrains.kotlin.test.Assertions
+import org.jetbrains.kotlin.test.services.TestServices
+import org.jetbrains.kotlin.test.services.assertions
+import org.jetbrains.kotlin.test.services.moduleStructure
+import org.jetbrains.kotlin.test.utils.MultiModuleInfoDumper
+import org.jetbrains.kotlin.test.utils.withExtension
 import java.io.File
 
 /** `./gradlew test -PupdateTestData`: expected test data is rewritten from the actual results. */
@@ -25,6 +30,13 @@ fun Assertions.checkGeneratedDump(expectedFile: File, dump: String?, someAsserti
       "The plugin generated nothing, but ${expectedFile.name} exists. Delete it or run with -PupdateTestData.",
     )
   }
+}
+
+/** [checkGeneratedDump] of what [dumper] collected against the test's `<name>.<extension>` file. */
+fun TestServices.checkGeneratedDump(extension: String, dumper: MultiModuleInfoDumper, someAssertionWasFailed: Boolean) {
+  val expectedFile = moduleStructure.originalTestDataFiles.first().withExtension(extension)
+  val dump = if (dumper.isEmpty()) null else dumper.generateResultingDump()
+  assertions.checkGeneratedDump(expectedFile, dump, someAssertionWasFailed)
 }
 
 /**

@@ -16,11 +16,9 @@ import org.jetbrains.kotlin.types.Variance
  * Converts IR types of a template or shape into [TType]s. [typeParameters] are the type parameters
  * [TType.TypeParameter] indexes refer to; [owner] names the declaration in error messages.
  */
-internal class TypeEncoder(
-  private val typeParameters: List<IrTypeParameter>,
-  private val owner: String,
-  private val fail: (IrElement, String) -> Nothing,
-) {
+internal class TypeEncoder(private val typeParameters: List<IrTypeParameter>, private val owner: String) {
+  private fun fail(element: IrElement, message: String): Nothing = throw TemplateEncodingException(element, message)
+
   fun type(type: IrType, at: IrElement): TType {
     val simple = type as? IrSimpleType ?: fail(at, "type ${type.render()}")
     val nullable = simple.isMarkedNullable()

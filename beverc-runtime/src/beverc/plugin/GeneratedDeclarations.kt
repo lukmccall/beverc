@@ -4,7 +4,6 @@ import beverc.fir.BoundShape
 import beverc.fir.ShapeParameter
 import beverc.fir.bind
 import beverc.fir.supertypesOf
-import beverc.model.ClassNames
 import beverc.model.ClassShape
 import beverc.model.FunctionTemplate
 import beverc.model.MemberShape
@@ -17,7 +16,6 @@ import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
 import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.plugin.createConeType
-import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
@@ -27,7 +25,6 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.util.companionObject
-import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
@@ -145,7 +142,7 @@ internal sealed class ClassSpec(
   val bodies: GeneratedBodies,
 ) {
   /** `owner` is the selected class. */
-  fun bind(context: MemberContext): BoundShape = shape.bind(*context.typeArguments().toTypedArray())
+  fun bind(context: MemberContext): BoundShape = shape.bind(context.typeArguments())
 
   class Nested(val name: Name, shape: ClassShape, key: GeneratedDeclarationKey, typeArguments: MemberContext.() -> List<ConeKotlinType>, bodies: GeneratedBodies) :
     ClassSpec(shape, key, typeArguments, bodies)
@@ -172,7 +169,7 @@ internal sealed class SupertypeSpec {
   class Shaped(private val shape: ClassShape, private val typeArguments: MemberContext.() -> List<ConeKotlinType>) :
     SupertypeSpec() {
     override fun resolve(extension: FirExtension, context: MemberContext): List<SupertypeCandidate> =
-      extension.supertypesOf(shape.bind(*context.typeArguments().toTypedArray())).map(SupertypeCandidate::Type)
+      extension.supertypesOf(shape.bind(context.typeArguments())).map(SupertypeCandidate::Type)
   }
 
   /** The class [fqName], resolved in the target compilation; [typeArguments] must match its type parameters. */
@@ -180,9 +177,7 @@ internal sealed class SupertypeSpec {
     SupertypeSpec() {
     override fun resolve(extension: FirExtension, context: MemberContext): List<SupertypeCandidate> {
       val session = context.session
-      val symbol = ClassNames.firstResolved(fqName) {
-        session.symbolProvider.getClassLikeSymbolByClassId(ClassId.fromString(it)) as? FirRegularClassSymbol
-      } ?: return listOf(
+      val symbol = session.findClassByName<FirRegularClassSymbol>(fqName) ?: return listOf(
         SupertypeCandidate.Problem("supertypes(\"$fqName\"): class $fqName is not available in this compilation")
       )
       val arguments = context.typeArguments()

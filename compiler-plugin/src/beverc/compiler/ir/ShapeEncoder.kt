@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 internal class ShapeEncoder(private val shape: IrClass) {
   private fun fail(element: IrElement, message: String): Nothing = throw TemplateEncodingException(element, message)
 
-  private val types = TypeEncoder(shape.typeParameters, "shape '${shape.name}'", ::fail)
+  private val types = TypeEncoder(shape.typeParameters, "shape '${shape.name}'")
 
   fun encode(): ClassShape {
     val kind = when (shape.kind) {
@@ -59,7 +59,7 @@ internal class ShapeEncoder(private val shape: IrClass) {
     if (getter.parameters.any { it.kind == IrParameterKind.ExtensionReceiver || it.kind == IrParameterKind.Context }) {
       fail(property, "extension or context properties in shapes")
     }
-    if (property.typeParameters().isNotEmpty()) fail(property, "generic properties in shapes")
+    if (getter.typeParameters.isNotEmpty()) fail(property, "generic properties in shapes")
     return MemberShape.Property(
       name = property.name.asString(),
       visibility = types.visibility(property.visibility),
@@ -69,8 +69,6 @@ internal class ShapeEncoder(private val shape: IrClass) {
       isVar = property.isVar,
     )
   }
-
-  private fun IrProperty.typeParameters(): List<IrTypeParameter> = getter?.typeParameters.orEmpty()
 
   private fun function(function: IrSimpleFunction): MemberShape.Function {
     if (function.typeParameters.isNotEmpty()) fail(function, "shape functions with their own type parameters")
