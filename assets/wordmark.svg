@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="858" height="380" viewBox="0 0 858 380"
+     role="img" aria-labelledby="title">
+  <title id="title">Beverc — Kotlin compiler plugins in plain Kotlin.</title>
+  <style>
+    text { font-family: "Fira Code", Menlo, Consolas, monospace; }
+    .name { fill: #4e2c62; }
+    .tagline { fill: #ad4d12; }
+    @media (prefers-color-scheme: dark) {
+      .name { fill: #d6b2e8; }
+      .tagline { fill: #ffaa67; }
+    }
+  </style>
+  <text class="name" x="42" y="190" font-size="110" font-weight="700">Beverc</text>
+  <text class="tagline" x="45" y="250" font-size="25" letter-spacing="1.1">Kotlin compiler plugins in plain Kotlin.</text>
+</svg>

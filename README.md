@@ -1,4 +1,4 @@
-# beverc
+![Beverc — Kotlin compiler plugins in plain Kotlin.](assets/banner.svg)
 
 Write Kotlin K2 compiler plugins in plain Kotlin: `@Shape` classes describe the FIR declarations,
 `@Template` functions describe the IR bodies.
