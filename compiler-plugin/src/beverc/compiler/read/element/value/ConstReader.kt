@@ -2,10 +2,10 @@ package beverc.compiler.read.element.value
 
 import beverc.compiler.read.element.ElementReader
 import beverc.compiler.read.element.ReadContext
-import beverc.compiler.read.element.call.STRING
 import beverc.model.TConstKind
 import beverc.model.TExpr
-import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.expressions.IrConst
+import org.jetbrains.kotlin.ir.expressions.IrConstKind
 
 /** A literal. Floating point values are kept as their raw bits, chars as their code. */
 internal data object ConstReader : ElementReader<IrConst>(IrConst::class.java) {

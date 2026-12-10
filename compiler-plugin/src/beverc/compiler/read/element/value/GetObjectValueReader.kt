@@ -9,6 +9,9 @@ import org.jetbrains.kotlin.ir.expressions.*
 internal data object GetObjectValueReader : ElementReader<IrGetObjectValue>(IrGetObjectValue::class.java) {
   override fun read(element: IrGetObjectValue, context: ReadContext): TExpr {
     checkAvailableInTarget(element.symbol.owner, element)
-    return TExpr.GetObject(context.classId(element.symbol.owner, element), context.type(element.type, element))
+    return TExpr.GetObject(
+      classId = context.classId(element.symbol.owner, element),
+      type = context.type(element.type, element)
+    )
   }
 }

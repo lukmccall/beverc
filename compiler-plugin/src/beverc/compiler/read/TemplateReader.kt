@@ -22,8 +22,9 @@ import org.jetbrains.kotlin.ir.util.hasAnnotation
  * the [TypeContext], the receiver, the parameters, the return target and (for a lambda) the [Captures]. Each statement
  * and expression is read by an [ElementReader] ([ElementReader.ALL] lists them all).
  */
-internal class TemplateReader private constructor(
+internal class TemplateReader(
   private val function: IrSimpleFunction,
+  /** [function] is a template lambda (`template { a: Int -> ... }`): it may capture values, see [capturedValues]. */
   private val isLambda: Boolean = false
 ) {
   private val types = TypeContext(function.typeParameters, "the template")
@@ -115,9 +116,6 @@ internal class TemplateReader private constructor(
   }
 
   companion object {
-    /** Reads a template lambda (`template { a: Int -> ... }`); see [capturedValues]. */
-    fun forLambda(lambda: IrSimpleFunction): TemplateReader = TemplateReader(lambda, isLambda = true)
-
     private val UNIT = TType.Class("kotlin/Unit", emptyList(), isNullable = false)
   }
 }

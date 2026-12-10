@@ -135,11 +135,11 @@ function("registryName", template { -> mirror<RegistryMirror>().name })
 functionsAnnotatedWith("my.Delegated") {
     replaceBody(template { self: This ->
         if (targetFunction.hasAnnotation(Deprecated::class)) self.callMember<Unit>("log", targetFunction.name)
-        val result = temporary(self.callMember<Dynamic>(                    // a compiler temporary
+        val result = self.callMember<Dynamic>(
             targetFunction.name,
             self.getMember<String>("prefix"),
             mapParameters { p -> if (p.hasAnnotation("my.Upper")) p.value.callExtension<String>("kotlin.text.uppercase") else p.value },
-        ))
+        )
         forEachParameter { p -> if (p.isSubtypeOf(Int::class)) self.callMember<Unit>("log", p.name) }
         result
     })

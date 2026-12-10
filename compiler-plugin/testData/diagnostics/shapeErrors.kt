@@ -27,11 +27,3 @@ abstract class Nested {
   <!UNSUPPORTED_IN_TEMPLATE!>class Inner<!>
 }
 
-@Template
-fun temporaryVar(x: Int): Int {
-  <!UNSUPPORTED_IN_TEMPLATE!>var notVal = temporary(x)<!>
-  return notVal
-}
-
-@Template
-fun temporaryOutsideVal(x: Int): Int = <!UNSUPPORTED_IN_TEMPLATE!>temporary(x)<!> + 1

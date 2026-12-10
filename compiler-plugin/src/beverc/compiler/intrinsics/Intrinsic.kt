@@ -143,7 +143,7 @@ private data object TemplateIntrinsic : Intrinsic {
 
   /** `template { a: Int -> ... }`: reads the lambda itself; the values it captures are bound at runtime. */
   private fun IntrinsicLowering.fromLambda(call: IrCall, lambda: IrFunctionExpression): IrExpression {
-    val reader = TemplateReader.forLambda(lambda.function)
+    val reader = TemplateReader(lambda.function, isLambda = true)
     val template = plugin.readOrReport(file) { reader.read() } ?: return call
     val start = call.startOffset
     val end = call.endOffset

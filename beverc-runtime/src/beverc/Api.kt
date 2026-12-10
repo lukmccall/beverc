@@ -90,13 +90,6 @@ public fun template(name: String): FunctionTemplate =
     "beverc.template() is a compiler intrinsic. Apply the beverc compiler plugin to the module declaring templates."
   )
 
-/**
- * In a template, makes the local `val` it initializes a compiler **temporary** (`val result = temporary(call())`):
- * generated as an `IR_TEMPORARY_VARIABLE` named like the IR builder's (`tmp_0`, ...). That is invisible to
- * debuggers and absent from the local variable table, like the temporaries hand-written IR creates. Outside
- * templates it simply returns [value].
- */
-public fun <T> temporary(value: T): T = value
 
 @RequiresOptIn("Internal beverc API used by compiler-generated code; do not use directly.")
 public annotation class BevercInternalApi

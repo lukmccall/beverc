@@ -336,11 +336,6 @@ public sealed class TExpr : ModelNode {
       writer.node(this, "var", symbol, type, isVar, origin, initializer)
 
     val name: String get() = symbol.name
-
-    public companion object {
-      /** [origin] of `val x = beverc.temporary(...)`: generated as a compiler temporary named `tmp_N`. */
-      public const val TEMPORARY_ORIGIN: String = "BEVERC_TEMPORARY"
-    }
   }
 
   /** Call of a function / accessor; [arguments] follow the callee's full parameter list (receivers included). */

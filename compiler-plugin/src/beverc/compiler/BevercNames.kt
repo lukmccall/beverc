@@ -34,7 +34,6 @@ internal object BevercNames {
   val INTERNAL_PACKAGE = FqName("beverc.internal")
   const val BIND_LAMBDA_NAME = "bindLambdaTemplate"
   val SHAPE_ANNOTATION = FqName("beverc.Shape")
-  val TEMPORARY_INTRINSIC = FqName("beverc.temporary")
   val PARAMETER_SPLICE_CLASS_ID: ClassId = ClassId.topLevel(FqName("beverc.ParameterSplice"))
   val SHAPE_INTRINSIC = FqName("beverc.shape")
 

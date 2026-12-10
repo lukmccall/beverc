@@ -46,6 +46,22 @@ internal abstract class ElementReader<E : IrElement>(val irClass: Class<E>) {
   /** Reads [element], which must be an [E]. */
   fun readAny(element: IrElement, context: ReadContext): TExpr = read(irClass.cast(element), context)
 
+  protected fun E.failIfTrue(message: String, lambda: E.() -> Boolean) {
+    lambda().failIfTrue(this, message)
+  }
+
+  protected fun E.failIfFalse(message: String, lambda: E.() -> Boolean) {
+    lambda().failIfFalse(this, message)
+  }
+
+  protected fun Boolean.failIfTrue(element: IrElement, message: String) {
+    if (this) {
+      fail(element, message)
+    }
+  }
+
+  protected fun Boolean.failIfFalse(element: IrElement, message: String) = (!this).failIfTrue(element, message)
+
   companion object {
     /**
      * Every IR element a template body can hold, and the model node it becomes. The first reader whose [irClass]

@@ -19,7 +19,6 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.hasAnnotation
-import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 
 /**
@@ -32,9 +31,6 @@ internal data object CallReader : ElementReader<IrCall>(IrCall::class.java) {
     val declared = element.symbol.owner
     // Fake overrides only exist in the class hierarchy seen by this compilation; refer to the real declaration.
     val target = declared.resolveFakeOverrideMaybeAbstract() ?: declared
-    if (target.kotlinFqName == BevercNames.TEMPORARY_INTRINSIC) {
-      fail(element, "temporary() is only allowed as the initializer of a local `val`")
-    }
     for (reader in SpecialCallReader.ALL) {
       reader.read(element, target, context)?.let { return it }
     }

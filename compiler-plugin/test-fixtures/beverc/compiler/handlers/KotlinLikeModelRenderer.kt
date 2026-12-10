@@ -216,8 +216,7 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
   private fun variable(variable: TExpr.Variable): String {
     val keyword = if (variable.isVar) "var" else "val"
     val initializer = variable.initializer?.let { " = " + expr(it) } ?: ""
-    val temporary = if (variable.origin == TExpr.Variable.TEMPORARY_ORIGIN) " // temporary()" else ""
-    return "$keyword ${variable.name}: ${types.type(variable.type)}$initializer$temporary"
+    return "$keyword ${variable.name}: ${types.type(variable.type)}$initializer"
   }
 
   /** A lambda's statements; its trailing `return@lambda value` is the plain `value`. */

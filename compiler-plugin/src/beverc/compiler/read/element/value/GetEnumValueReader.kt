@@ -10,9 +10,13 @@ import org.jetbrains.kotlin.ir.util.parentAsClass
 internal data object GetEnumValueReader : ElementReader<IrGetEnumValue>(IrGetEnumValue::class.java) {
   override fun read(element: IrGetEnumValue, context: ReadContext): TExpr {
     val enumClass = element.symbol.owner.parentAsClass
+
     checkAvailableInTarget(enumClass, element)
+
     return TExpr.GetEnumEntry(
-      context.classId(enumClass, element), element.symbol.owner.name.asString(), context.type(element.type, element),
+      classId = context.classId(enumClass, element),
+      entryName = element.symbol.owner.name.asString(),
+      type = context.type(element.type, element),
     )
   }
 }

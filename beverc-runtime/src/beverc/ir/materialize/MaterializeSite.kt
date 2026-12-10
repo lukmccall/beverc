@@ -195,18 +195,13 @@ internal class MaterializeSite(
   fun origin(name: String?): IrStatementOrigin? = name?.let(::IrStatementOriginImpl)
 
   fun declarationOrigin(name: String?): IrDeclarationOrigin = when (name) {
-    "IR_TEMPORARY_VARIABLE", TExpr.Variable.TEMPORARY_ORIGIN -> IrDeclarationOrigin.IR_TEMPORARY_VARIABLE
+    "IR_TEMPORARY_VARIABLE" -> IrDeclarationOrigin.IR_TEMPORARY_VARIABLE
     "FOR_LOOP_ITERATOR" -> IrDeclarationOrigin.FOR_LOOP_ITERATOR
     "FOR_LOOP_VARIABLE" -> IrDeclarationOrigin.FOR_LOOP_VARIABLE
     "FOR_LOOP_IMPLICIT_VARIABLE" -> IrDeclarationOrigin.FOR_LOOP_IMPLICIT_VARIABLE
     "CATCH_PARAMETER" -> IrDeclarationOrigin.CATCH_PARAMETER
     else -> IrDeclarationOrigin.DEFINED
   }
-
-  private var temporaries = 0
-
-  /** Named like the temporaries of the IR builder: `tmp_0`, `tmp_1`, ... */
-  fun nextTemporaryName(): String = "tmp_${temporaries++}"
 
   // ------------------------------------------------------------------------------------------------ access
 

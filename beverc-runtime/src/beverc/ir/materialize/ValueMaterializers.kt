@@ -29,10 +29,8 @@ internal data object VariableMaterializer {
     // dynamic accesses (`p.getMember<Int>("x")`) can be resolved against the actual class.
     val variableType =
       if (t.type is TType.Dynamic && !t.isVar && initializer != null) initializer.type else context.type(t.type)
-    // `val x = temporary(...)`: named like the temporaries of the IR builder (`tmp_0`, `tmp_1`, ...).
-    val name = if (t.origin == TExpr.Variable.TEMPORARY_ORIGIN) context.site.nextTemporaryName() else t.name
     val variable = buildVariable(
-      context.parent, O, O, context.site.declarationOrigin(t.origin), Name.guessByFirstCharacter(name), variableType,
+      context.parent, O, O, context.site.declarationOrigin(t.origin), Name.guessByFirstCharacter(t.name), variableType,
       isVar = t.isVar,
     )
     variable.initializer = initializer
