@@ -1,4 +1,4 @@
-// box(): decodeFunctionTemplate
+// box(): functionTemplate
 fun withTemporary(x: Int): Int {
   val sum: Int = x + 1 // temporary()
   return sum * 2

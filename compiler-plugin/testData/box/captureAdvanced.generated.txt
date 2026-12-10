@@ -1,4 +1,4 @@
-// box(): decodeFunctionTemplate
+// box(): functionTemplate
 fun This.advanced(box: com.example.Box<Int>): String {
   val parts: MutableList<String> = mutableListOf<String>(box.callMember("describe", arg("suffix", "?")), box.callMember("describe", "a", "b"), this.callMember("tag", extensionReceiver = "x"))
   parts += box.callMember<String>("map") { it: Int -> it.toString() }.callMember("describe")
@@ -11,7 +11,7 @@ fun This.advanced(box: com.example.Box<Int>): String {
   return parts.joinToString<String>()
 }
 
-// box(): decodeFunctionTemplate
+// box(): functionTemplate
 fun This.advanced(box: com.example.Box<Int>): String {
   val parts: MutableList<String> = mutableListOf<String>(box.callMember("describe", arg("suffix", "?")), box.callMember("describe", "a", "b"), this.callMember("tag", extensionReceiver = "x"))
   parts += box.callMember<String>("map") { it: Int -> it.toString() }.callMember("describe")

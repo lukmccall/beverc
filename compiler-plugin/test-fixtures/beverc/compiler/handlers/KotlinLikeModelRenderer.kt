@@ -15,7 +15,10 @@ import beverc.model.TTargetInfo
 import beverc.model.TType
 import beverc.model.TTypeArgument
 import beverc.model.TTypeParameter
+import beverc.model.TReturnTarget
 import beverc.model.TValueRef
+import beverc.model.TValueSymbol
+import java.util.IdentityHashMap
 import beverc.model.TVariance
 import beverc.model.TVisibility
 
@@ -29,17 +32,11 @@ import beverc.model.TVisibility
  * `self.callMember("describe", arg("suffix", "?"))`; a splice parameter is marked `@Splice`.
  */
 object KotlinLikeModelRenderer {
-  /** The `beverc.internal` functions the plugin lowers `template(...)` and `shape(...)` to. */
-  val INTRINSICS: Set<String> = setOf("decodeFunctionTemplate", "decodeLambdaTemplate", "decodeClassShape")
-
-  /**
-   * The model a `beverc.internal.<intrinsic>(parts)` call carries (the lowered `template(...)` or `shape(...)`),
-   * decoded from its joined [encoded] parts and rendered.
-   */
-  fun renderIntrinsic(intrinsic: String, encoded: String): String = when (intrinsic) {
-    "decodeFunctionTemplate", "decodeLambdaTemplate" -> render(FunctionTemplate.decode(encoded))
-    "decodeClassShape" -> render(ClassShape.decode(encoded))
-    else -> error("Unknown beverc intrinsic: $intrinsic")
+  /** Renders a captured model: a [FunctionTemplate] or a [ClassShape]. */
+  fun renderModel(model: Any): String = when (model) {
+    is FunctionTemplate -> render(model)
+    is ClassShape -> render(model)
+    else -> error("Not a beverc model: ${model.javaClass.name}")
   }
 
   fun render(template: FunctionTemplate): String = TemplateRenderer(template).render()
@@ -166,11 +163,12 @@ private fun shortName(classId: String): String = classId.substringAfterLast('/')
 
 private class TemplateRenderer(private val template: FunctionTemplate) {
   private val types = TypeRenderer(template.typeParameters)
-  private val locals = HashMap<Int, String>()
-  private val loopLabels = HashMap<Int, String>()
+  /** Values shown other than by their name (`a?` for the receiver of a safe call). */
+  private val locals = IdentityHashMap<TValueSymbol, String>()
+  private val lambdaNumbers = IdentityHashMap<TReturnTarget.Lambda, Int>()
 
   /** Ids of the lambdas with a receiver, by the id of their receiver local: it renders as `this@name`. */
-  private val receiverLocals = HashMap<Int, String>()
+  private val receiverLocals = IdentityHashMap<TValueSymbol, String>()
 
   /** How many lambdas with a receiver are around the expression being rendered. */
   private var receiverLambdaDepth = 0
@@ -180,7 +178,7 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     val statements = template.body?.statements.orEmpty()
     if (template.isLambda) {
       val header = if (parameters.isEmpty()) "template {" else "template { ${parameters.joinToString(", ")} ->"
-      return "$header\n${indent(lambdaBody(statements, TEMPLATE_ID))}\n}"
+      return "$header\n${indent(lambdaBody(statements, TReturnTarget.Template))}\n}"
     }
     return buildString {
       append(KotlinLikeModelRenderer.visibility(template.visibility))
@@ -216,7 +214,6 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
   }
 
   private fun variable(variable: TExpr.Variable): String {
-    locals[variable.id] = variable.name
     val keyword = if (variable.isVar) "var" else "val"
     val initializer = variable.initializer?.let { " = " + expr(it) } ?: ""
     val temporary = if (variable.origin == TExpr.Variable.TEMPORARY_ORIGIN) " // temporary()" else ""
@@ -224,9 +221,9 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
   }
 
   /** A lambda's statements; its trailing `return@lambda value` is the plain `value`. */
-  private fun lambdaBody(statements: List<TExpr>, lambdaId: Int): String {
+  private fun lambdaBody(statements: List<TExpr>, target: TReturnTarget): String {
     val last = statements.lastOrNull()
-    if (last !is TExpr.Return || last.targetId != lambdaId) return statements(statements)
+    if (last !is TExpr.Return || last.target != target) return statements(statements)
     val result = if (last.value.isUnit()) emptyList() else listOf(last.value)
     return statements(statements.dropLast(1) + result)
   }
@@ -289,8 +286,8 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     is TExpr.ClassReference -> term("${types.type(e.classType)}::class")
     is TExpr.GetClass -> term("${operand(e.argument)}::class")
     is TExpr.StringConcat -> term(stringTemplate(e.arguments))
-    is TExpr.Break -> term("break" + (loopLabels[e.loopId]?.let { "@$it" } ?: ""))
-    is TExpr.Continue -> term("continue" + (loopLabels[e.loopId]?.let { "@$it" } ?: ""))
+    is TExpr.Break -> term("break" + (e.loop.label?.let { "@$it" } ?: ""))
+    is TExpr.Continue -> term("continue" + (e.loop.label?.let { "@$it" } ?: ""))
     is TExpr.Dynamic -> term(dynamic(e))
     is TExpr.TypeArguments -> term("typeArgs(${e.types.joinToString(", ") { expr(it) }})")
     is TExpr.NamedArgument -> term("arg(${expr(e.name)}, ${expr(e.value)})")
@@ -299,7 +296,7 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
       TTargetInfo.PARAMETER_COUNT -> "parameterCount"
       TTargetInfo.HAS_ANNOTATION -> "hasAnnotation(${e.argument?.let(::expr).orEmpty()})"
     })
-    is TExpr.ParameterInfo -> term("${locals[e.parameterLocal] ?: "p"}." + when (e.op) {
+    is TExpr.ParameterInfo -> term("${locals[e.parameter] ?: "p"}." + when (e.op) {
       TParameterInfo.NAME -> "name"
       TParameterInfo.INDEX -> "index"
       TParameterInfo.VALUE -> "value"
@@ -309,8 +306,9 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
 
     // Statements and blocks: never an operand without parentheses.
     is TExpr.Return -> {
+      val target = e.target
       val label = when {
-        e.targetId != TEMPLATE_ID -> "@" + lambdaLabel(e.targetId)
+        target is TReturnTarget.Lambda -> "@" + lambdaLabel(target)
         template.isLambda -> "@template"
         else -> ""
       }
@@ -321,7 +319,6 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     is TExpr.Try -> statementLike(buildString {
       append("try ").append(braced(e.tryResult))
       for (catch in e.catches) {
-        locals[catch.parameter.id] = catch.parameter.name
         append(" catch (${catch.parameter.name}: ${types.type(catch.parameter.type)}) ").append(braced(catch.result))
       }
       e.finallyExpression?.let { append(" finally ").append(braced(it)) }
@@ -329,19 +326,17 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     is TExpr.Lambda -> statementLike(lambda(e))
     is TExpr.Vararg -> statementLike(e.elements.joinToString(", ") { expr(it) })
     is TExpr.ForEachProperty -> {
-      locals[e.nameLocal] = e.nameVariable
-      locals[e.valueLocal] = e.valueVariable
       statementLike(
-        "${operand(e.receiver)}.forEachProperty { ${e.nameVariable}, ${e.valueVariable} ->\n" +
+        "${operand(e.receiver)}.forEachProperty { ${e.name.name}, ${e.value.name} ->\n" +
           "${indent(statements(e.body.withoutTrailingUnit()))}\n}"
       )
     }
     is TExpr.ForEachParameter -> {
-      locals[e.parameterLocal] = "p"
+      locals[e.parameter] = "p"
       statementLike("forEachParameter { p ->\n${indent(statements(e.body.withoutTrailingUnit()))}\n}")
     }
     is TExpr.MapParameters -> {
-      locals[e.parameterLocal] = "p"
+      locals[e.parameter] = "p"
       statementLike("mapParameters { p ->\n${indent(statements(e.statements + e.result))}\n}")
     }
   }
@@ -367,8 +362,7 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     // Inside a lambda with a receiver, a bare `this` is the lambda's.
     TValueRef.Receiver -> if (receiverLambdaDepth > 0) "this@${if (template.isLambda) "template" else template.name}"
     else "this"
-    is TValueRef.Parameter -> template.parameters[ref.index].name
-    is TValueRef.Local -> receiverLocals[ref.id]?.let { "this@$it" } ?: locals[ref.id] ?: "local${ref.id}"
+    is TValueSymbol -> receiverLocals[ref]?.let { "this@$it" } ?: locals[ref] ?: ref.name
   }
 
   private fun call(e: TExpr.Call): Rendered {
@@ -500,7 +494,7 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     if (statements.size != 3) return null
     val temporary = statements[0] as? TExpr.Variable ?: return null
     val update = statements[1] as? TExpr.SetValue ?: return null
-    val old = TValueRef.Local(temporary.id)
+    val old = temporary.symbol
     if (!temporary.initializer.isValue(update.ref) || !update.value.isIncrementOf(old) || !statements[2].isValue(old)) {
       return null
     }
@@ -535,12 +529,10 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     val iterable = parts(iteratorCall).receiver ?: return null
     val body = (loop.body as? TExpr.Block)?.statements ?: return null
     val variable = body.firstOrNull() as? TExpr.Variable ?: return null
-    val iteratorRef = TValueRef.Local(iterator.id)
+    val iteratorRef = iterator.symbol
     if (loop.isDoWhile || !loop.condition.isCallOf("hasNext", iteratorRef)) return null
     if (variable.origin != "FOR_LOOP_VARIABLE") return null
     if (variable.initializer?.isCallOf("next", iteratorRef) != true) return null
-    locals[variable.id] = variable.name
-    loop.label?.let { loopLabels[loop.id] = it }
     val label = loop.label?.let { "$it@ " } ?: ""
     val rest = body.drop(1).flatMap(::flatten)
     val braces = if (rest.isEmpty()) "{}" else "{\n${indent(statements(rest))}\n}"
@@ -550,7 +542,7 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
   /** `val tmp = a; when { tmp == null -> b; else -> tmp }` -> `a ?: b`. */
   private fun elvis(statements: List<TExpr>): Rendered? {
     val (temporary, ifNull, otherwise) = nullCheck(statements) ?: return null
-    if (!otherwise.isValue(TValueRef.Local(temporary.id))) return null
+    if (!otherwise.isValue(temporary.symbol)) return null
     val initializer = temporary.initializer ?: return null
     // Left-associative: `a ?: b ?: c` is `(a ?: b) ?: c`. A jump (`?: return`, `?: throw e`) needs no parentheses.
     val jump = ifNull is TExpr.Return || ifNull is TExpr.Throw || ifNull is TExpr.Break || ifNull is TExpr.Continue
@@ -564,7 +556,7 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     if (!ifNull.isNull()) return null
     val initializer = temporary.initializer ?: return null
     // The temporary is the receiver of the call: rendered as `a?`, followed by `.f()`.
-    locals[temporary.id] = operand(initializer) + "?"
+    locals[temporary.symbol] = operand(initializer) + "?"
     return expr(call)
   }
 
@@ -576,7 +568,7 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     if (choice.branches.size != 2 || choice.branches[0].isElse || !choice.branches[1].isElse) return null
     val check = choice.branches[0].condition as? TExpr.Call ?: return null
     if ((check.callee as? TCallee.Builtin)?.name != "EQEQ" || check.arguments.size != 2) return null
-    if (!check.arguments[0].isValue(TValueRef.Local(temporary.id)) || check.arguments[1]?.isNull() != true) return null
+    if (!check.arguments[0].isValue(temporary.symbol) || check.arguments[1]?.isNull() != true) return null
     return Triple(temporary, choice.branches[0].result, choice.branches[1].result)
   }
 
@@ -590,7 +582,7 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     val subject = statements[0] as? TExpr.Variable ?: return null
     val choice = statements[1] as? TExpr.When ?: return null
     val initializer = subject.initializer ?: return null
-    val subjectRef = TValueRef.Local(subject.id)
+    val subjectRef = subject.symbol
 
     fun condition(c: TExpr): String? {
       if (c is TExpr.When && c.branches.size == 2 && c.branches[0].result.isBoolean(true) && c.branches[1].isElse) {
@@ -618,9 +610,9 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
 
     if (choice.branches.any { !it.isElse && condition(it.condition) == null }) return null
     val marker = "\u0000subject\u0000"
-    locals[subject.id] = marker
+    locals[subject.symbol] = marker
     val rendered = branches(choice, ::condition)
-    locals[subject.id] = subject.name
+    locals.remove(subject.symbol)
     if (marker !in rendered) return "when (${expr(initializer)}) $rendered"
     return "when (val ${subject.name} = ${expr(initializer)}) ${rendered.replace(marker, subject.name)}"
   }
@@ -683,7 +675,6 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
   }
 
   private fun loop(e: TExpr.Loop): String {
-    e.label?.let { loopLabels[e.id] = it }
     val label = e.label?.let { "$it@ " } ?: ""
     return if (e.isDoWhile) {
       "${label}do ${braced(e.body)} while (${expr(e.condition)})"
@@ -695,28 +686,31 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
   private fun lambda(e: TExpr.Lambda): String {
     val parameters = e.parameters.mapNotNull { parameter ->
       if (parameter.kind == TExpr.LambdaParameterKind.EXTENSION_RECEIVER) {
-        receiverLocals[parameter.id] = parameter.name.removePrefix("\$this\$").ifEmpty { "lambda" }
+        receiverLocals[parameter.symbol] = parameter.name.removePrefix("\$this\$").ifEmpty { "lambda" }
         null
       } else {
-        locals[parameter.id] = parameter.name
         "${parameter.name}: ${types.type(parameter.type)}"
       }
     }
     val hasReceiver = e.parameters.any { it.kind == TExpr.LambdaParameterKind.EXTENSION_RECEIVER }
     if (hasReceiver) receiverLambdaDepth++
     val body = try {
-      lambdaBody(e.body, e.id)
+      lambdaBody(e.body, e.target)
     } finally {
       if (hasReceiver) receiverLambdaDepth--
     }
     // A lambda that a `return@lambdaN` in its body leaves is labeled.
-    val label = lambdaLabel(e.id).takeIf { Regex("return@$it\\b").containsMatchIn(body) }?.let { "$it@ " } ?: ""
+    val label = lambdaLabel(e.target).takeIf { Regex("return@$it\\b").containsMatchIn(body) }?.let { "$it@ " } ?: ""
     val header = label + if (parameters.isEmpty()) "{" else "{ ${parameters.joinToString(", ")} ->"
     val suspend = if (e.isSuspend) "suspend " else ""
     if (body.isEmpty()) return "$suspend$header }"
     if ('\n' !in body && body.length <= 60) return "$suspend$header $body }"
     return "$suspend$header\n${indent(body)}\n}"
   }
+
+  /** `lambda1`, `lambda2`, ...: the lambdas numbered in the order they are rendered. */
+  private fun lambdaLabel(target: TReturnTarget.Lambda): String =
+    "lambda${lambdaNumbers.getOrPut(target) { lambdaNumbers.size + 1 }}"
 
   private fun dynamic(e: TExpr.Dynamic): String {
     val receiver = e.receiver?.let { operand(it) + "." } ?: ""
@@ -746,9 +740,6 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     this is TExpr.Const && kind == TConstKind.BOOLEAN && this.value == value.toString()
 
   private companion object {
-    /** The `Return.targetId` of a return from the template itself (a function or a `template { }` lambda). */
-    const val TEMPLATE_ID = 0
-
     // Kotlin's operator precedence, highest first.
     const val POSTFIX = 100
     const val PREFIX = 90
@@ -789,8 +780,6 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
       "plusAssign" to "+=", "minusAssign" to "-=", "timesAssign" to "*=", "divAssign" to "/=", "remAssign" to "%=",
     )
     val NEGATIONS = mapOf("EXCLEQ" to "!=", "EXCLEQEQ" to "!==")
-
-    fun lambdaLabel(id: Int): String = "lambda$id"
 
     /**
      * The kinds (`c`ontext, `e`xtension receiver, `r`egular) of the parameters in a callable signature

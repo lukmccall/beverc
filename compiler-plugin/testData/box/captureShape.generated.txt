@@ -1,4 +1,4 @@
-// box(): decodeClassShape
+// box(): classShape
 private class CodecShape<T> : com.example.Codec<T> {
   constructor() /* primary */
   abstract override val name: String
@@ -8,13 +8,13 @@ private class CodecShape<T> : com.example.Codec<T> {
   private external fun native(pointer: Long, @Splice rest: ParameterSplice): T
 }
 
-// box(): decodeClassShape
+// box(): classShape
 interface HintShape<M> {
   fun module(): M
   val self: This
 }
 
-// box(): decodeClassShape
+// box(): classShape
 private class CompanionShape<T> {
   private constructor(seed: Int) /* primary */
   abstract val codec: com.example.Codec<T>

@@ -1,9 +1,9 @@
-// makeTemplate(): decodeLambdaTemplate(captured = arrayOf<Any?>(elements = [prefix, times]))
+// makeTemplate(): lambdaTemplate(captured = arrayOf<Any?>(elements = [prefix, times]))
 template { self: This, other: This, @Splice prefix: String, @Splice times: Int ->
   prefix.repeat(times) + self.hashCode().compareTo(other.hashCode())
 }
 
-// box(): decodeLambdaTemplate(captured = arrayOf<Any?>(elements = []))
+// box(): lambdaTemplate(captured = arrayOf<Any?>(elements = []))
 template {
   42
 }

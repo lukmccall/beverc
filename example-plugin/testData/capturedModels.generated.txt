@@ -1,21 +1,21 @@
 // FILE: beverc/example/Described.kt
 
-// Described.kt:65: decodeClassShape
+// Described.kt:65: classShape
 private interface DescribableShape : beverc.example.Describable {}
 
-// Described.kt:67: decodeClassShape
+// Described.kt:67: classShape
 private class DescriberShape<T> : beverc.example.Describer<T> {
   constructor() /* primary */
   abstract override val typeName: String
   abstract override fun describe(value: T): String
 }
 
-// Described.kt:70: decodeLambdaTemplate
+// Described.kt:70: lambdaTemplate
 template { @Splice typeName: String ->
   typeName
 }
 
-// Described.kt:74: decodeLambdaTemplate
+// Described.kt:74: lambdaTemplate
 template { value: Dynamic, @Splice typeName: String ->
   buildString {
     this@buildString.append(typeName)
@@ -32,25 +32,25 @@ template { value: Dynamic, @Splice typeName: String ->
   }
 }
 
-// Described.kt:90: decodeClassShape
+// Described.kt:90: classShape
 private class DescribedCompanionShape<T> {
   private constructor() /* primary */
   abstract val describer: beverc.example.Describer<T>
 }
 
-// Described.kt:93: decodeLambdaTemplate
+// Described.kt:93: lambdaTemplate
 template { @Splice newDescriber: FunctionRef ->
   callRef(newDescriber)
 }
 
 // FILE: beverc/example/ExamplePlugin.kt
 
-// ExamplePlugin.kt:48: decodeFunctionTemplate
+// ExamplePlugin.kt:48: functionTemplate
 fun This.greet(@Splice className: String, name: String = "stranger"): String {
   return "Hello, ${name}! I am ${className}."
 }
 
-// ExamplePlugin.kt:49: decodeFunctionTemplate
+// ExamplePlugin.kt:49: functionTemplate
 fun This.introduce(@Splice excitement: Int): String {
   return buildString {
     this@buildString.append(this@introduce.toString())
@@ -59,7 +59,7 @@ fun This.introduce(@Splice excitement: Int): String {
   }
 }
 
-// ExamplePlugin.kt:51: decodeFunctionTemplate
+// ExamplePlugin.kt:51: functionTemplate
 fun <T> This.replicate(item: T, times: Int): List<T> {
   val result: ArrayList<T> = ArrayList<T>(times)
   var i: Int = 0
@@ -70,33 +70,33 @@ fun <T> This.replicate(item: T, times: Int): List<T> {
   return result
 }
 
-// ExamplePlugin.kt:52: decodeFunctionTemplate
+// ExamplePlugin.kt:52: functionTemplate
 fun This.tap(block: (This) -> Unit): This {
   block.invoke(this)
   return this
 }
 
-// ExamplePlugin.kt:56: decodeLambdaTemplate
+// ExamplePlugin.kt:56: lambdaTemplate
 template { self: This, text: String, @Splice n: String ->
   "${n} says ${text.uppercase()}"
 }
 
-// ExamplePlugin.kt:61: decodeLambdaTemplate
+// ExamplePlugin.kt:61: lambdaTemplate
 template { @Splice owner: String? ->
   "redefined in ${owner}"
 }
 
-// ExamplePlugin.kt:69: decodeLambdaTemplate
+// ExamplePlugin.kt:69: lambdaTemplate
 template { self: This, @Splice name: String ->
   "${name}#${self.hashCode()}"
 }
 
-// ExamplePlugin.kt:75: decodeLambdaTemplate
+// ExamplePlugin.kt:75: lambdaTemplate
 template { self: This, other: This ->
   self.hashCode().compareTo(other.hashCode())
 }
 
-// ExamplePlugin.kt:80: decodeLambdaTemplate
+// ExamplePlugin.kt:80: lambdaTemplate
 template { self: This ->
   self.setMember("counter", self.getMember("counter") + 1)
   val x: Int = self.getMember("x")
@@ -104,37 +104,37 @@ template { self: This ->
   "x=${x} secret=${self.getMember("secret")} twice=${self.callMember("twice", x)} counter=${self.getMember("counter")} point.y=${point.getMember("y")} isPoint=${point.isInstance("test.Point")} isX=${self.isInstance("test.Point")} registry=${getObject("test.Registry").getMember("name")} helper=${callFunction("test.helper", x)} greeting=${getProperty("test.greeting")}"
 }
 
-// ExamplePlugin.kt:91: decodeLambdaTemplate
+// ExamplePlugin.kt:91: lambdaTemplate
 template { self: This ->
   self.getMember("x") * 3 + self.callMember("twice", 1)
 }
 
-// ExamplePlugin.kt:92: decodeLambdaTemplate
+// ExamplePlugin.kt:92: lambdaTemplate
 template { point: test.Point ->
   point.getMember("x") + point.getMember("y")
 }
 
-// ExamplePlugin.kt:94: decodeLambdaTemplate
+// ExamplePlugin.kt:94: lambdaTemplate
 template { self: This, y: Int ->
   newInstance("test.Point", self.getMember("x"), y)
 }
 
-// ExamplePlugin.kt:96: decodeLambdaTemplate
+// ExamplePlugin.kt:96: lambdaTemplate
 template {
   getObject("test.Registry").getMember("name")
 }
 
-// ExamplePlugin.kt:100: decodeLambdaTemplate
+// ExamplePlugin.kt:100: lambdaTemplate
 template { @Splice names: String ->
   "Point(${names})"
 }
 
-// ExamplePlugin.kt:111: decodeLambdaTemplate
+// ExamplePlugin.kt:111: lambdaTemplate
 template { self: This, @Splice simpleName: String, @Splice properties: String, @Splice first: String ->
   "${simpleName}(${properties}): ${first}=${self.getMember(first)}"
 }
 
-// ExamplePlugin.kt:117: decodeLambdaTemplate
+// ExamplePlugin.kt:117: lambdaTemplate
 template { self: This ->
   val box: Dynamic = newInstance("test.Box", 21)
   val doubled: Dynamic = box.callMember("map") { v: Int -> v * 2 }
@@ -142,7 +142,7 @@ template { self: This ->
   listOf<Any>(doubled.getMember("value"), box.callMember("describe"), box.callMember("describe", arg("suffix", "?")), "hi".callFunction("test.shout"), "hi".callFunction("test.shout", 3), "abc".getProperty("test.doubleLength"), self.callMember("tag", extensionReceiver = "x"), self.getMember("doubled", extensionReceiver = 5), wrapped.getMember("value")).joinToString<Any>(" ")
 }
 
-// ExamplePlugin.kt:134: decodeLambdaTemplate
+// ExamplePlugin.kt:134: lambdaTemplate
 template { self: This ->
   val box: test.Box<String> = newInstance("test.Box", "v") as test.Box<String>
   with<This, String>(self) {
@@ -150,7 +150,7 @@ template { self: This ->
   } + " " + box.callMember("describe", arg("suffix", "?")) + " " + box.callMember<Int>("map") { it: String -> it.length + 1 }.getMember("value")
 }
 
-// ExamplePlugin.kt:140: decodeLambdaTemplate
+// ExamplePlugin.kt:140: lambdaTemplate
 template { self: This ->
   buildString {
     self.forEachProperty { name, value ->
@@ -159,7 +159,7 @@ template { self: This ->
   }
 }
 
-// ExamplePlugin.kt:146: decodeLambdaTemplate
+// ExamplePlugin.kt:146: lambdaTemplate
 template { self: This ->
   buildString {
     self.forEachProperty { name, value ->
@@ -172,7 +172,7 @@ template { self: This ->
   }
 }
 
-// ExamplePlugin.kt:159: decodeLambdaTemplate
+// ExamplePlugin.kt:159: lambdaTemplate
 template { self: This ->
   if (targetFunction.hasAnnotation("kotlin.Deprecated")) {
     self.callMember("log", "deprecated:${targetFunction.name}/${targetFunction.parameterCount}")
@@ -192,7 +192,7 @@ template { self: This ->
   result
 }
 
-// ExamplePlugin.kt:183: decodeLambdaTemplate
+// ExamplePlugin.kt:183: lambdaTemplate
 template { self: This, @Splice record: FunctionRef, @Splice impl: FunctionRef ->
   callRef(record, targetFunction.name)
   self.callRef(impl, mapParameters { p ->
@@ -200,17 +200,17 @@ template { self: This, @Splice record: FunctionRef, @Splice impl: FunctionRef ->
   })
 }
 
-// ExamplePlugin.kt:195: decodeLambdaTemplate
+// ExamplePlugin.kt:195: lambdaTemplate
 template { a: Int, b: Int ->
   a + b
 }
 
-// ExamplePlugin.kt:196: decodeLambdaTemplate
+// ExamplePlugin.kt:196: lambdaTemplate
 template { @Splice name: String ->
   "stubbed ${name}"
 }
 
-// ExamplePlugin.kt:201: decodeFunctionTemplate
+// ExamplePlugin.kt:201: functionTemplate
 fun fizzBuzz(n: Int): List<String> {
   return (1 .. n).map<Int, String> { it: Int ->
     when {
@@ -222,7 +222,7 @@ fun fizzBuzz(n: Int): List<String> {
   }
 }
 
-// ExamplePlugin.kt:202: decodeFunctionTemplate
+// ExamplePlugin.kt:202: functionTemplate
 fun String.shout(@Splice suffix: String): String? {
   return try {
     if (this.isEmpty()) {
@@ -235,7 +235,7 @@ fun String.shout(@Splice suffix: String): String? {
   }
 }
 
-// ExamplePlugin.kt:203: decodeFunctionTemplate
+// ExamplePlugin.kt:203: functionTemplate
 fun summarize(vararg words: String?): String {
   val counts: MutableMap<Int, Int> = mutableMapOf<Int, Int>()
   for (w in words) {
@@ -258,7 +258,7 @@ fun summarize(vararg words: String?): String {
   return "counts=${counts} attempts=${attempts} level=${level.name} enum=${isEnum} total=${total}/${totalLong} unit=${Unit}"
 }
 
-// ExamplePlugin.kt:204: decodeFunctionTemplate
+// ExamplePlugin.kt:204: functionTemplate
 fun platformInfo(): String {
   val out: PrintStream? = System.out
   val type: KClass<String> = String::class
@@ -267,27 +267,27 @@ fun platformInfo(): String {
 
 // FILE: beverc/example/Generated.kt
 
-// Generated.kt:74: decodeClassShape
+// Generated.kt:74: classShape
 object RegistrationShape {
   private constructor() /* primary */
   val typeName: String
 }
 
-// Generated.kt:77: decodeLambdaTemplate
+// Generated.kt:77: lambdaTemplate
 // (the same model as Described.kt:70)
 
-// Generated.kt:83: decodeLambdaTemplate
+// Generated.kt:83: lambdaTemplate
 template { @Splice name: String ->
   "registered as ${name}"
 }
 
-// Generated.kt:89: decodeClassShape
+// Generated.kt:89: classShape
 private class PrefixedShape<R> {
   constructor() /* primary */
   abstract fun prefixed(prefix: String, @Splice parameters: ParameterSplice): R
 }
 
-// Generated.kt:95: decodeLambdaTemplate
+// Generated.kt:95: lambdaTemplate
 template { @Splice from: Int ->
   buildString {
     forEachParameter { p ->
@@ -297,7 +297,7 @@ template { @Splice from: Int ->
   }
 }
 
-// Generated.kt:106: decodeLambdaTemplate
+// Generated.kt:106: lambdaTemplate
 template { self: This, @Splice sibling: FunctionRef ->
   self.callRef(sibling, "Hello", mapParameters { p ->
     p.value
@@ -306,62 +306,62 @@ template { self: This, @Splice sibling: FunctionRef ->
 
 // FILE: beverc/example/Quoted.kt
 
-// Quoted.kt:62: decodeLambdaTemplate
+// Quoted.kt:62: lambdaTemplate
 template {
   newInstance("beverc.example.Tag", "quoted")
 }
 
-// Quoted.kt:66: decodeLambdaTemplate
+// Quoted.kt:66: lambdaTemplate
 template {
   "initial"
 }
 
-// Quoted.kt:70: decodeLambdaTemplate
+// Quoted.kt:70: lambdaTemplate
 template {
   7
 }
 
-// Quoted.kt:76: decodeLambdaTemplate
+// Quoted.kt:76: lambdaTemplate
 template { n: Int ->
   n * 10
 }
 
-// Quoted.kt:80: decodeLambdaTemplate
+// Quoted.kt:80: lambdaTemplate
 template {
   "realized"
 }
 
-// Quoted.kt:85: decodeLambdaTemplate
+// Quoted.kt:85: lambdaTemplate
 template {
   "start"
 }
 
-// Quoted.kt:87: decodeLambdaTemplate
+// Quoted.kt:87: lambdaTemplate
 template {
   1
 }
 
-// Quoted.kt:87: decodeLambdaTemplate
+// Quoted.kt:87: lambdaTemplate
 template {
   2
 }
 
-// Quoted.kt:89: decodeLambdaTemplate
+// Quoted.kt:89: lambdaTemplate
 template { @Splice logRef: ExprRef ->
   refSet(logRef, refGet(logRef) + " step1")
 }
 
-// Quoted.kt:90: decodeLambdaTemplate
+// Quoted.kt:90: lambdaTemplate
 template { @Splice logRef: ExprRef ->
   refSet(logRef, refGet(logRef) + " step2")
 }
 
-// Quoted.kt:92: decodeLambdaTemplate
+// Quoted.kt:92: lambdaTemplate
 template {
   "hi"
 }
 
-// Quoted.kt:94: decodeLambdaTemplate
+// Quoted.kt:94: lambdaTemplate
 template { self: This, @Splice steps: ExprListRef, @Splice logRef: ExprRef, @Splice numbers: ExprListRef, @Splice greeting: ExprRef, @Splice string: TypeRef ->
   listRun(steps)
   refSet(logRef, refGet(logRef) + " sum=" + listOf<Int>(*listSpread(numbers)).sum())
@@ -371,12 +371,12 @@ template { self: This, @Splice steps: ExprListRef, @Splice logRef: ExprRef, @Spl
   refSet(logRef, refGet(logRef) + " " + self.callMember("echo", value.coerce(string)))
 }
 
-// Quoted.kt:102: decodeLambdaTemplate
+// Quoted.kt:102: lambdaTemplate
 template { @Splice logRef: ExprRef ->
   refGet(logRef)
 }
 
-// Quoted.kt:108: decodeLambdaTemplate
+// Quoted.kt:108: lambdaTemplate
 template { self: This, @Splice labelRef: FieldRef, @Splice counterRef: FieldRef ->
   val before: String = self.fieldGet(labelRef)
   self.fieldSet(labelRef, "changed")
@@ -384,12 +384,12 @@ template { self: This, @Splice labelRef: FieldRef, @Splice counterRef: FieldRef 
   "${before}->${self.fieldGet(labelRef)} counter=${fieldGet(counterRef)}"
 }
 
-// Quoted.kt:118: decodeLambdaTemplate
+// Quoted.kt:118: lambdaTemplate
 template { self: This, @Splice timesRef: FunctionRef ->
   "times=${self.callRef(timesRef, 4)}"
 }
 
-// Quoted.kt:123: decodeLambdaTemplate
+// Quoted.kt:123: lambdaTemplate
 template { self: This, @Splice string: TypeRef ->
   self.setMember("hits", 5)
   self.callMember("orDefault", null) + " " + self.callMember("typeName", typeArgs(string)) + " " + newInstance("test.Holder", typeArgs(string), "v").getMember("value")

@@ -1,4 +1,4 @@
-// box(): decodeFunctionTemplate
+// box(): functionTemplate
 fun String.rendering(date: Date, values: Map<String, Int>, items: List<String>, array: IntArray, x: Any?, n: Int, s: String?, y: String?, z: Boolean): String {
   val all: HashMap<String, Int> = HashMap<String, Int>()
   all.putAll(values)
@@ -35,9 +35,9 @@ fun String.rendering(date: Date, values: Map<String, Int>, items: List<String>, 
     this@buildString.append(this@rendering)
     this@buildString.append(this@buildString.length)
   }
-  val lengths: List<Int> = items.map<String, Int> lambda29@ { it: String ->
+  val lengths: List<Int> = items.map<String, Int> lambda3@ { it: String ->
     if (it.isEmpty()) {
-      return@lambda29 0
+      return@lambda3 0
     }
     it.length
   }

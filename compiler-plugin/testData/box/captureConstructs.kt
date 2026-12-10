@@ -54,8 +54,6 @@ fun box(): String {
   if (t.typeParameters.single().bounds.size != 1) return "Fail: bounds"
 
   val rendered = t.render()
-  val roundTrip = FunctionTemplate.decode(t.encode()).render()
-  if (rendered != roundTrip) return "Fail: round trip\n$rendered\n---\n$roundTrip"
 
   // Spot-check symbolic references to the standard library.
   val expectedFragments = listOf(
@@ -64,9 +62,10 @@ fun box(): String {
     "(builtin \"less\"",
     "(lambda",
     "(try",
-    "(doWhile",
-    "(typeOp INSTANCEOF",
+    "(loop",
+    "(typeOp \"INSTANCEOF\"",
   )
-  val missing = expectedFragments.filter { it !in rendered }
+  val missing = expectedFragments.filter { it !in rendered } +
+    listOfNotNull("a do-while loop".takeUnless { Regex("""\(loop\s+\(label#\d+ [^)]*\)\s+true\s""").containsMatchIn(rendered) })
   return if (missing.isEmpty()) "OK" else "Fail: missing $missing in\n$rendered"
 }

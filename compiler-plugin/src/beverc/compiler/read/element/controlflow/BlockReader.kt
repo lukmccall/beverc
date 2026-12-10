@@ -1,0 +1,17 @@
+package beverc.compiler.read.element.controlflow
+
+import beverc.compiler.read.element.ElementReader
+import beverc.compiler.read.element.ReadContext
+import beverc.model.TExpr
+import org.jetbrains.kotlin.ir.expressions.*
+
+/** A block: a scope of its own. */
+internal data object BlockReader : ElementReader<IrBlock>(IrBlock::class.java) {
+  override fun read(element: IrBlock, context: ReadContext): TExpr {
+    val scope = context.nested()
+    return TExpr.Block(
+      element.statements.map(scope::statement), context.type(element.type, element), element.origin?.debugName,
+      isComposite = false,
+    )
+  }
+}

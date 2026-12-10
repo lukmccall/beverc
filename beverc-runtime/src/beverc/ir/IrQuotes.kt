@@ -1,5 +1,6 @@
 package beverc.ir
 
+import beverc.ir.materialize.IrTemplateMaterializer
 import beverc.model.FunctionTemplate
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.descriptors.DescriptorVisibility

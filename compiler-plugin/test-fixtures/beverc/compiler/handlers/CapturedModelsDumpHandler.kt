@@ -1,5 +1,6 @@
 package beverc.compiler.handlers
 
+import beverc.model.ClassShape
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
@@ -8,13 +9,10 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.expressions.IrCall
-import org.jetbrains.kotlin.ir.expressions.IrConst
-import org.jetbrains.kotlin.ir.expressions.IrVararg
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
-import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.test.backend.handlers.AbstractIrHandler
 import org.jetbrains.kotlin.test.backend.handlers.IrTextDumpHandler.Companion.groupWithTestFiles
 import org.jetbrains.kotlin.test.backend.ir.IrBackendInput
@@ -24,12 +22,12 @@ import org.jetbrains.kotlin.test.services.TestServices
 import org.jetbrains.kotlin.test.utils.MultiModuleInfoDumper
 
 /**
- * Dumps what the beverc plugin generated into `*.generated.txt`: the `beverc.internal.decode*(...)` calls it lowered
- * `template(...)` and `shape(...)` to, one per call site. The stock `DUMP_IR` prints the whole test file, with each
- * model as a single escaped string; here each model is decoded and rendered as Kotlin-like source (see
+ * Dumps what the beverc plugin generated into `*.generated.txt`: the models it lowered `template(...)` and `shape(...)`
+ * to, one per call site. The stock `DUMP_IR` prints the whole test file, with each model as the constructor calls that
+ * build it; here each model is read back from them (see [GeneratedModelReader]) and rendered as Kotlin-like source (see
  * [KotlinLikeModelRenderer]):
  *
- *     // box(): decodeFunctionTemplate
+ *     // box(): functionTemplate
  *     fun greeting(name: String): String {
  *       return "Hello, ${name}!"
  *     }
@@ -64,39 +62,49 @@ class CapturedModelsDumpHandler(
   }
 }
 
-private val INTRINSICS_PACKAGE = FqName("beverc.internal")
-
-/** Each `beverc.internal.decode*` call in this file, rendered with the declaration it is in and its decoded model. */
+/** Each model built in this file, rendered with the declaration it is built in. */
 private fun IrFile.loweredIntrinsics(): List<String> = buildList {
   val owners = ArrayDeque<IrDeclarationWithName>()
   acceptChildrenVoid(object : IrVisitorVoid() {
     override fun visitElement(element: IrElement) {
+      // The functions building the models are not where they are used.
+      if (element is IrFunction && GeneratedModelReader.isGenerated(element)) return
       // Lambdas and local variables are not owners: a call inside one is reported for the declaration around it.
       val owner = when (element) {
         is IrFunction -> element.takeIf { it.origin != IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA }
         is IrProperty, is IrClass -> element as IrDeclarationWithName
         else -> null
       }
+      if (element is IrCall) {
+        val rendered = element.renderIfLowered(owners.lastOrNull())
+        if (rendered != null) {
+          add(rendered)
+          return
+        }
+      }
       if (owner != null) owners.addLast(owner)
-      if (element is IrCall) element.renderIfLowered(owners.lastOrNull())?.let(::add)
       element.acceptChildrenVoid(this)
       if (owner != null) owners.removeLast()
     }
   })
 }
 
-/** The call and its model, if this is a call of a `decode*` intrinsic with the constant parts the plugin builds. */
+/**
+ * The call and its model, if this is the lowered `template(...)` or `shape(...)`: a call of a model's builder, or for a
+ * template lambda, of `bindLambdaTemplate(captured, <builder call>)`.
+ */
 private fun IrCall.renderIfLowered(owner: IrDeclarationWithName?): String? {
-  val callee = symbol.owner
-  val name = callee.name.asString()
-  if (callee.kotlinFqName.parent() != INTRINSICS_PACKAGE || name !in KotlinLikeModelRenderer.INTRINSICS) return null
-  val parts = (arguments.lastOrNull() as? IrVararg)?.elements ?: return null
-  val encoded = parts.map { part -> (part as? IrConst)?.value as? String ?: return null }.joinToString("")
-  // The values a template lambda captured, passed alongside its model.
-  val captured = if (arguments.size > 1) "(captured = ${arguments.first()!!.dumpKotlinLike().trim()})" else ""
   val location = owner?.let { if (it is IrFunction) "${it.qualifiedName}()" else it.qualifiedName } ?: "<file>"
-  val model = KotlinLikeModelRenderer.renderIntrinsic(name, encoded)
-  return "// $location: $name$captured\n$model\n"
+  if (symbol.owner.kotlinFqName == GeneratedModelReader.BIND_LAMBDA) {
+    // The values a template lambda captured, bound to its model.
+    val captured = arguments[0]!!.dumpKotlinLike().trim()
+    val model = GeneratedModelReader.read(arguments[1]!!)!!
+    return "// $location: lambdaTemplate(captured = $captured)\n${KotlinLikeModelRenderer.renderModel(model)}\n"
+  }
+  if (!GeneratedModelReader.isBuilderCall(this)) return null
+  val model = GeneratedModelReader.read(this)!!
+  val kind = if (model is ClassShape) "classShape" else "functionTemplate"
+  return "// $location: $kind\n${KotlinLikeModelRenderer.renderModel(model)}\n"
 }
 
 /** `Outer.Inner.name`: the names of the declarations around this one in its file, without the package. */

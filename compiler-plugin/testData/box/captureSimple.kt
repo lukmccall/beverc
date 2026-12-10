@@ -6,22 +6,24 @@ import beverc.model.FunctionTemplate
 fun greeting(name: String): String = "Hello, $name!"
 
 private val EXPECTED = """
-(template 8 "greeting" false PUBLIC false false
+(template "greeting" PUBLIC false false
   ()
   _
-  ((param "name" (class "kotlin/String") false _ false false _))
-  (class "kotlin/String")
+  ((param (value#1 "name") (class "kotlin/String" () false) false _ false false _))
+  (class "kotlin/String" () false)
   (block
     (
-      (return 0
+      (return fun
         (concat
           (
-            (const STRING "Hello, " (class "kotlin/String"))
-            (get (param 0))
-            (const STRING "!" (class "kotlin/String")))
-          (class "kotlin/String"))))
-    (class "kotlin/Unit")
-    _))
+            (const STRING "Hello, " (class "kotlin/String" () false))
+            (get (value#1 "name"))
+            (const STRING "!" (class "kotlin/String" () false)))
+          (class "kotlin/String" () false))))
+    (class "kotlin/Unit" () false)
+    _
+    false)
+  false)
 """.trim()
 
 fun box(): String {

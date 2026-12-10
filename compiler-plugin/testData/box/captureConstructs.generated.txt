@@ -1,4 +1,4 @@
-// box(): decodeFunctionTemplate
+// box(): functionTemplate
 fun <T : Comparable<T>> This.kitchenSink(@Splice prefix: String, @Splice limit: Int, items: List<T>, vararg extra: String, separator: String = ", "): String {
   val sorted: List<T> = items.sorted<T>()
   var count: Int = 0

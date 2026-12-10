@@ -24,19 +24,19 @@ fun Tagger.advanced(box: BoxMirror<Int>): String {
 }
 
 fun box(): String {
-  val compact = template(Tagger::advanced).encode()
+  val compact = template(Tagger::advanced).render(compact = true)
   val expected = listOf(
     // omitted default -> remaining arguments passed by name
-    "(dynamic CALL_MEMBER (const STRING \"describe\" (class \"kotlin/String\")) (get (param 0)) _ () ((namedArg (const STRING \"suffix\"",
+    "(dynamic CALL_MEMBER (const STRING \"describe\" (class \"kotlin/String\" () false)) (get (value#1 \"box\")) _ () ((namedArg (const STRING \"suffix\"",
     // all arguments given -> positional
-    "(dynamic CALL_MEMBER (const STRING \"describe\" (class \"kotlin/String\")) (get (param 0)) _ () ((const STRING \"a\"",
+    "(dynamic CALL_MEMBER (const STRING \"describe\" (class \"kotlin/String\" () false)) (get (value#1 \"box\")) _ () ((const STRING \"a\"",
     // mirror member extension: dispatch receiver + extension receiver
-    "(dynamic CALL_MEMBER (const STRING \"tag\" (class \"kotlin/String\")) (get receiver) (const STRING \"x\"",
+    "(dynamic CALL_MEMBER (const STRING \"tag\" (class \"kotlin/String\" () false)) (get receiver) (const STRING \"x\"",
     // explicit type argument of a generic mirror function
-    "(dynamic CALL_MEMBER (const STRING \"map\" (class \"kotlin/String\")) (get (param 0)) _ ((class \"kotlin/String\"))",
+    "(dynamic CALL_MEMBER (const STRING \"map\" (class \"kotlin/String\" () false)) (get (value#1 \"box\")) _ ((class \"kotlin/String\" () false))",
     "(namedArg (const STRING \"prefix\"",
-    "(dynamic CALL_FUNCTION (const STRING \"com.example.shout\" (class \"kotlin/String\")) (const STRING \"s\"",
-    "(dynamic CALL_MEMBER (const STRING \"tag\" (class \"kotlin/String\")) (get receiver) (const STRING \"y\"",
+    "(dynamic CALL_FUNCTION (const STRING \"com.example.shout\" (class \"kotlin/String\" () false)) (const STRING \"s\"",
+    "(dynamic CALL_MEMBER (const STRING \"tag\" (class \"kotlin/String\" () false)) (get receiver) (const STRING \"y\"",
     "(forEachProperty (get receiver) ",
   )
   val missing = expected.filter { it !in compact }

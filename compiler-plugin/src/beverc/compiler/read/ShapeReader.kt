@@ -1,23 +1,34 @@
-package beverc.compiler.ir
+package beverc.compiler.read
 
-import beverc.model.*
+import beverc.compiler.BevercNames
+import beverc.compiler.read.type.TypeContext
+import beverc.model.ClassShape
+import beverc.model.ConstructorShape
+import beverc.model.MemberShape
+import beverc.model.TClassKind
+import beverc.model.TModality
+import beverc.model.TParameter
+import beverc.model.TType
+import beverc.model.TValueSymbol
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
-import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.declarations.*
+import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrConstructor
+import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrParameterKind
+import org.jetbrains.kotlin.ir.declarations.IrProperty
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isAny
 import org.jetbrains.kotlin.ir.util.classId
-import org.jetbrains.kotlin.ir.util.isFakeOverride
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 
-/** Captures a `@Shape` class into a [ClassShape]: declarations and signatures only, bodies are ignored. */
-internal class ShapeEncoder(private val shape: IrClass) {
-  private fun fail(element: IrElement, message: String): Nothing = throw TemplateEncodingException(element, message)
+/** Reads a `@Shape` class into a [ClassShape]: declarations and signatures only, bodies are ignored. */
+internal class ShapeReader(private val shape: IrClass) {
+  private val types = TypeContext(shape.typeParameters, "shape '${shape.name}'")
 
-  private val types = TypeEncoder(shape.typeParameters, "shape '${shape.name}'")
-
-  fun encode(): ClassShape {
+  fun read(): ClassShape {
     val kind = when (shape.kind) {
       ClassKind.CLASS -> TClassKind.CLASS
       ClassKind.INTERFACE -> TClassKind.INTERFACE
@@ -29,7 +40,7 @@ internal class ShapeEncoder(private val shape: IrClass) {
 
     val primary = shape.primaryConstructor
     val constructors = shape.declarations.filterIsInstance<IrConstructor>().map { constructor ->
-      ConstructorShape(types.visibility(constructor.visibility), constructor == primary, constructor.parameters
+      ConstructorShape(visibility(constructor.visibility), constructor == primary, constructor.parameters
         .filter { it.kind == IrParameterKind.Regular }
         .map(::parameter))
     }
@@ -45,7 +56,7 @@ internal class ShapeEncoder(private val shape: IrClass) {
     return ClassShape(
       name = shape.name.asString(),
       kind = kind,
-      visibility = types.visibility(shape.visibility),
+      visibility = visibility(shape.visibility),
       isOpen = kind == TClassKind.CLASS && shape.modality == Modality.OPEN,
       typeParameters = shape.typeParameters.map(types::typeParameter),
       supertypes = shape.superTypes.filterNot { it.isAny() }.map { types.type(it, shape) },
@@ -62,7 +73,7 @@ internal class ShapeEncoder(private val shape: IrClass) {
     if (getter.typeParameters.isNotEmpty()) fail(property, "generic properties in shapes")
     return MemberShape.Property(
       name = property.name.asString(),
-      visibility = types.visibility(property.visibility),
+      visibility = visibility(property.visibility),
       modality = modality(property.modality),
       isOverride = getter.overriddenSymbols.isNotEmpty(),
       type = types.type(getter.returnType, property),
@@ -76,7 +87,7 @@ internal class ShapeEncoder(private val shape: IrClass) {
     if (function.parameters.any { it.kind == IrParameterKind.Context }) fail(function, "context parameters in shapes")
     return MemberShape.Function(
       name = function.name.asString(),
-      visibility = types.visibility(function.visibility),
+      visibility = visibility(function.visibility),
       modality = modality(function.modality),
       isOverride = function.overriddenSymbols.isNotEmpty(),
       isOperator = function.isOperator,
@@ -93,10 +104,10 @@ internal class ShapeEncoder(private val shape: IrClass) {
     if ((p.varargElementType?.classOrNull?.owner?.classId) == BevercNames.PARAMETER_SPLICE_CLASS_ID) {
       // `vararg name: ParameterSplice`: where the plugin's parameters go.
       val marker = TType.Class(BevercNames.PARAMETER_SPLICE_CLASS_ID.asString(), emptyList(), false)
-      return TParameter(p.name.asString(), marker, isSplice = true, varargElementType = null, false, false, null)
+      return TParameter(TValueSymbol(p.name.asString()), marker, isSplice = true, varargElementType = null, false, false, null)
     }
     return TParameter(
-      name = p.name.asString(),
+      symbol = TValueSymbol(p.name.asString()),
       type = types.type(p.type, p),
       isSplice = false,
       varargElementType = p.varargElementType?.let { types.type(it, p) },

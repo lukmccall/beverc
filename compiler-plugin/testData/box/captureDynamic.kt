@@ -27,13 +27,13 @@ fun box(): String {
   if (t.receiverType != TType.This(false)) return "Fail: receiver ${t.receiverType}"
   if (t.regularParameters.single().type != TType.Named("com.example.Point", emptyList(), false)) return "Fail: param type"
   val rendered = t.render()
-  val compact = t.encode()
+  val compact = t.render(compact = true)
   val expected = listOf(
     "(dynamic SET_MEMBER (const STRING \"counter\"",
     "(dynamic GET_MEMBER (const STRING \"counter\"",
     "(dynamic CALL_MEMBER (const STRING \"bump\"",
     "(dynamic NEW_INSTANCE (const STRING \"com.example.Point\"",
-    "(typeOp CAST (named \"com.example.Point\")",
+    "(typeOp \"CAST\" (named \"com.example.Point\" () false)",
     "(dynamic GET_MEMBER (const STRING \"label\"",
     "(dynamic GET_OBJECT (const STRING \"com.example.Registry\"",
     "(dynamic IS_INSTANCE (const STRING \"com.example.Base\"",

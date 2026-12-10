@@ -1,4 +1,4 @@
-package beverc.compiler.ir
+package beverc.compiler
 
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -31,9 +31,8 @@ internal object BevercNames {
   val TEMPLATE_INTRINSIC = FqName("beverc.template")
   val ARG_INTRINSIC = FqName("beverc.arg")
   val TYPE_ARGS_INTRINSIC = FqName("beverc.typeArgs")
-  val DECODE_FUNCTION_PACKAGE = FqName("beverc.internal")
-  const val DECODE_FUNCTION_NAME = "decodeFunctionTemplate"
-  const val DECODE_LAMBDA_NAME = "decodeLambdaTemplate"
+  val INTERNAL_PACKAGE = FqName("beverc.internal")
+  const val BIND_LAMBDA_NAME = "bindLambdaTemplate"
   val SHAPE_ANNOTATION = FqName("beverc.Shape")
   val TEMPORARY_INTRINSIC = FqName("beverc.temporary")
   val PARAMETER_SPLICE_CLASS_ID: ClassId = ClassId.topLevel(FqName("beverc.ParameterSplice"))
@@ -41,5 +40,4 @@ internal object BevercNames {
 
   /** `MembersBuilder.supertypes`, the DSL function whose `KClass` overload is rewritten to the `String` one. */
   val SUPERTYPES_FUNCTION = FqName("beverc.plugin.MembersBuilder.supertypes")
-  const val DECODE_SHAPE_NAME = "decodeClassShape"
 }
