@@ -6,7 +6,8 @@ import beverc.compiler.read.fail
 import beverc.model.TExpr
 import beverc.model.TReturnTarget
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
-import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.expressions.IrBlockBody
+import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 
 /** A lambda literal: a scope that declares its parameters and is the target of `return@label`. */
 internal data object FunctionExpressionReader : ElementReader<IrFunctionExpression>(IrFunctionExpression::class.java) {
@@ -15,15 +16,24 @@ internal data object FunctionExpressionReader : ElementReader<IrFunctionExpressi
     val scope = context.nested()
     val target = TReturnTarget.Lambda()
     scope.declareReturnTarget(lambda.symbol, target)
+
     val parameters = lambda.parameters.map { p ->
       val kind = when (p.kind) {
         IrParameterKind.ExtensionReceiver -> TExpr.LambdaParameterKind.EXTENSION_RECEIVER
         IrParameterKind.Regular -> TExpr.LambdaParameterKind.REGULAR
         else -> fail(p, "lambda parameter of kind ${p.kind}")
       }
-      TExpr.LambdaParameter(scope.declare(p.symbol), kind, context.type(p.type, p))
+
+      TExpr.LambdaParameter(
+        symbol = scope.declare(p.symbol),
+        kind = kind,
+        type = context.type(p.type, p)
+      )
     }
-    val body = lambda.body as? IrBlockBody ?: fail(element, "lambda without a block body")
+
+    val body = lambda.body as? IrBlockBody
+      ?: fail(element, "lambda without a block body")
+
     return TExpr.Lambda(
       target = target,
       parameters = parameters,

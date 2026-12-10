@@ -6,5 +6,7 @@ import beverc.model.TExpr
 import org.jetbrains.kotlin.ir.expressions.*
 
 internal data object ThrowReader : ElementReader<IrThrow>(IrThrow::class.java) {
-  override fun read(element: IrThrow, context: ReadContext) = TExpr.Throw(context.expr(element.value))
+  override fun read(element: IrThrow, context: ReadContext): TExpr.Throw {
+    return TExpr.Throw(value = context.expr(element.value))
+  }
 }

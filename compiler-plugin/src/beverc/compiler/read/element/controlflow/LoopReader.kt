@@ -14,7 +14,7 @@ internal data object LoopReader : ElementReader<IrLoop>(IrLoop::class.java) {
     val scope = context.nested()
     val symbol = scope.declareLoop(element)
     val isDoWhile = element is IrDoWhileLoop
-    // Read in the same order as the materializer re-creates locals (do-while bodies come first).
+
     val body: TExpr?
     val condition: TExpr
     if (isDoWhile) {
@@ -24,6 +24,13 @@ internal data object LoopReader : ElementReader<IrLoop>(IrLoop::class.java) {
       condition = scope.expr(element.condition)
       body = element.body?.let(scope::expr)
     }
-    return TExpr.Loop(symbol, isDoWhile, condition, body, element.origin?.debugName)
+
+    return TExpr.Loop(
+      symbol = symbol,
+      isDoWhile = isDoWhile,
+      condition = condition,
+      body = body,
+      origin = element.origin?.debugName
+    )
   }
 }

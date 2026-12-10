@@ -4,9 +4,13 @@ import beverc.compiler.read.element.ElementReader
 import beverc.compiler.read.element.ReadContext
 import beverc.compiler.read.fail
 import beverc.model.TExpr
-import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.expressions.IrContinue
 
 internal data object ContinueReader : ElementReader<IrContinue>(IrContinue::class.java) {
-  override fun read(element: IrContinue, context: ReadContext) =
-    TExpr.Continue(context.loop(element.loop) ?: fail(element, "continue outside of the template"))
+  override fun read(element: IrContinue, context: ReadContext): TExpr.Continue {
+    val loop = (context.loop(element.loop)
+      ?: fail(element, "continue outside of the template"))
+
+    return TExpr.Continue(loop)
+  }
 }

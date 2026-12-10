@@ -10,7 +10,9 @@ internal data object BlockReader : ElementReader<IrBlock>(IrBlock::class.java) {
   override fun read(element: IrBlock, context: ReadContext): TExpr {
     val scope = context.nested()
     return TExpr.Block(
-      element.statements.map(scope::statement), context.type(element.type, element), element.origin?.debugName,
+      statements = element.statements.map(scope::statement),
+      type = context.type(element.type, element),
+      origin = element.origin?.debugName,
       isComposite = false,
     )
   }
