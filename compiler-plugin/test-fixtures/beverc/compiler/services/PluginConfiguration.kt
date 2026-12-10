@@ -12,12 +12,15 @@ import org.jetbrains.kotlin.test.services.TestServices
 import java.io.File
 
 fun TestConfigurationBuilder.configurePlugin() {
-  useConfigurators(::BevercRegistrarConfigurator, ::BevercRuntimeConfigurator)
+  useConfigurators({ RegistrarConfigurator(it, BevercComponentRegistrar()) }, ::BevercRuntimeConfigurator)
   useCustomRuntimeClasspathProviders(::BevercRuntimeClasspathProvider)
 }
 
-private class BevercRegistrarConfigurator(testServices: TestServices) : EnvironmentConfigurator(testServices) {
-  private val registrar = BevercComponentRegistrar()
+/** Registers the extensions of [registrar] in every test compilation. */
+class RegistrarConfigurator(
+  testServices: TestServices,
+  private val registrar: CompilerPluginRegistrar,
+) : EnvironmentConfigurator(testServices) {
   override fun CompilerPluginRegistrar.ExtensionStorage.registerCompilerExtensions(
     module: TestModule,
     configuration: CompilerConfiguration,

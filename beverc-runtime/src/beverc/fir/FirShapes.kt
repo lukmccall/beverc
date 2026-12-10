@@ -56,7 +56,9 @@ public class ShapeParameter(
 )
 
 /** Binds the type parameters of the shape, in declaration order. */
-public fun ClassShape.bind(vararg typeArguments: ConeKotlinType): BoundShape {
+public fun ClassShape.bind(vararg typeArguments: ConeKotlinType): BoundShape = bind(typeArguments.asList())
+
+internal fun ClassShape.bind(typeArguments: List<ConeKotlinType>): BoundShape {
   require(typeArguments.size == typeParameters.size) {
     "Shape '$name' has ${typeParameters.size} type parameter(s), got ${typeArguments.size} type argument(s)"
   }

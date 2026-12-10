@@ -214,6 +214,8 @@ class ExamplePluginRegistrar : CompilerPluginRegistrar() {
     DescribedFeature.registerExtensions(this)
     // Top-level classes, `ir { }` blocks and siblings (see Generated.kt).
     GeneratedFeature.registerExtensions(this)
+    // Templates applied from the plugin's own IR code (see Quoted.kt).
+    QuotedFeature.registerExtensions(this)
   }
 }
 

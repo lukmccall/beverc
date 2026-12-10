@@ -29,17 +29,16 @@ internal object TemplateCodec {
     fun int(i: Int) = sym(i.toString())
     val NONE = sym("_")
     fun optStr(s: String?) = s?.let(::str) ?: NONE
-    fun list(vararg items: SNode) = SList(items.toList())
     fun list(head: String, vararg items: SNode) = SList(listOf(sym(head)) + items)
     fun <T> many(items: List<T>, f: (T) -> SNode) = SList(items.map(f))
 
     fun template(t: FunctionTemplate) = list(
       "template", int(FORMAT_VERSION), str(t.name), bool(t.isLambda), sym(t.visibility.name), bool(t.isOperator), bool(t.isInfix),
       many(t.typeParameters, ::typeParameter),
-      t.receiverType?.let(::type) ?: NONE,
+      optType(t.receiverType),
       many(t.parameters, ::parameter),
       type(t.returnType),
-      t.body?.let(::expr) ?: NONE,
+      optExpr(t.body),
     )
 
     fun shape(s: ClassShape) = list(
@@ -55,7 +54,7 @@ internal object TemplateCodec {
       )
       is MemberShape.Function -> list(
         "function", str(m.name), sym(m.visibility.name), sym(m.modality.name), bool(m.isOverride), bool(m.isOperator),
-        bool(m.isInfix), bool(m.isExternal), m.receiverType?.let(::type) ?: NONE, many(m.parameters, ::parameter), type(m.returnType),
+        bool(m.isInfix), bool(m.isExternal), optType(m.receiverType), many(m.parameters, ::parameter), type(m.returnType),
       )
     }
 
@@ -64,9 +63,9 @@ internal object TemplateCodec {
 
     fun parameter(p: TParameter) = list(
       "param", str(p.name), type(p.type), bool(p.isSplice),
-      p.varargElementType?.let(::type) ?: NONE,
+      optType(p.varargElementType),
       bool(p.isCrossinline), bool(p.isNoinline),
-      p.defaultValue?.let(::expr) ?: NONE,
+      optExpr(p.defaultValue),
     )
 
     fun type(t: TType): SNode {
@@ -79,6 +78,8 @@ internal object TemplateCodec {
         is TType.Dynamic -> list("dynamic$q")
       }
     }
+
+    fun optType(t: TType?): SNode = t?.let(::type) ?: NONE
 
     fun typeArgument(a: TTypeArgument): SNode = when (a) {
       TTypeArgument.Star -> sym("*")
@@ -170,16 +171,19 @@ internal object TemplateCodec {
       val head: String = (node.items.firstOrNull() as? Atom)?.text ?: error("Malformed template data: $node")
 
       fun next(): SNode = node.items.getOrNull(i++) ?: error("Malformed template data: missing field in ($head ...)")
-      fun atom(): String = (next() as? Atom)?.text ?: error("Malformed template data: expected atom in ($head ...)")
+      fun atom(): String = atomText(next())
+      private fun atomText(n: SNode): String = (n as? Atom)?.text ?: error("Malformed template data: expected atom in ($head ...)")
       fun int(): Int = atom().toInt()
       fun bool(): Boolean = atom().toBooleanStrict()
-      fun optStr(): String? = next().let { if (isNone(it)) null else (it as? Atom)?.text ?: error("Malformed template data: expected atom in ($head ...)") }
+      fun optStr(): String? = opt(::atomText)
       fun list(): SList = next() as? SList ?: error("Malformed template data: expected list in ($head ...)")
-      fun isNone(n: SNode) = n is Atom && !n.quoted && n.text == "_"
       fun <T> opt(f: (SNode) -> T): T? = next().let { if (isNone(it)) null else f(it) }
       fun <T> many(f: (SNode) -> T): List<T> = list().items.map(f)
       fun <T> rest(f: (SNode) -> T): List<T> = node.items.drop(i).map(f).also { i = node.items.size }
     }
+
+    /** The `_` of an absent optional field (a quoted `"_"` is a string). */
+    fun isNone(n: SNode) = n is Atom && !n.quoted && n.text == "_"
 
     fun r(n: SNode): R = R(n as? SList ?: error("Malformed template data: expected list, got $n"))
 
@@ -286,7 +290,7 @@ internal object TemplateCodec {
       }
     }
 
-    fun optExpr(n: SNode): TExpr? = if (n is Atom && !n.quoted && n.text == "_") null else expr(n)
+    fun optExpr(n: SNode): TExpr? = if (isNone(n)) null else expr(n)
 
     fun expr(n: SNode): TExpr = with(r(n)) {
       when (head) {

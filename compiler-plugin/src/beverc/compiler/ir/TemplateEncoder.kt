@@ -80,7 +80,7 @@ class TemplateEncoder private constructor(private val function: IrSimpleFunction
 
   private fun validateDeclaration() {
     if (isLambda) {
-      if (receiverParameter != null || function.parameters.any { it.kind != IrParameterKind.Regular }) {
+      if (function.parameters.any { it.kind != IrParameterKind.Regular }) {
         fail(function, "template lambdas with receivers")
       }
       return
@@ -115,7 +115,7 @@ class TemplateEncoder private constructor(private val function: IrSimpleFunction
 
   // ------------------------------------------------------------------------------------------------ types
 
-  private val types = TypeEncoder(function.typeParameters, "the template") { at, message -> fail(at, message) }
+  private val types = TypeEncoder(function.typeParameters, "the template")
 
   private fun type(type: IrType, at: IrElement): TType = types.type(type, at)
 
@@ -271,7 +271,7 @@ class TemplateEncoder private constructor(private val function: IrSimpleFunction
     targetFunctionAccess(e, target)?.let { return it }
     dynamicIntrinsic(e, target)?.let { return it }
     mirrorAccess(e, target)?.let { return it }
-    if (target.symbol.owner.hasAnnotation(BevercNames.TEMPLATE_ANNOTATION)) {
+    if (target.hasAnnotation(BevercNames.TEMPLATE_ANNOTATION)) {
       fail(e, "calls to other templates")
     }
     // Arguments first: problems with captured receivers are more precise than with the callee.
@@ -325,13 +325,19 @@ class TemplateEncoder private constructor(private val function: IrSimpleFunction
   /** Locals standing for a `TemplateParameter` (the lambda parameter of forEachParameter / mapParameters). */
   private val templateParameterLocals = HashMap<IrValueSymbol, Int>()
 
+  /** The name of [target] (or of its property) when it is a member of the class [classId], else `null`. */
+  private fun memberNameIn(target: IrSimpleFunction, classId: ClassId): String? {
+    val property = target.correspondingPropertySymbol?.owner
+    val owner = (property?.parent ?: target.parent) as? IrClass
+    if (owner?.classId != classId) return null
+    return (property?.name ?: target.name).asString()
+  }
+
   private fun templateParameterAccess(e: IrCall, target: IrSimpleFunction): TExpr? {
-    val owner = (target.correspondingPropertySymbol?.owner?.parent ?: target.parent) as? IrClass ?: return null
-    if (owner.classId != BevercNames.TEMPLATE_PARAMETER_CLASS_ID) return null
+    val name = memberNameIn(target, BevercNames.TEMPLATE_PARAMETER_CLASS_ID) ?: return null
     val receiver = e.arguments[0] as? IrGetValue
     val local = receiver?.let { templateParameterLocals[it.symbol] }
       ?: fail(e, "TemplateParameter members can only be used on the parameter of forEachParameter / mapParameters")
-    val name = (target.correspondingPropertySymbol?.owner?.name ?: target.name).asString()
     val op = when (name) {
       "name" -> TParameterInfo.NAME
       "index" -> TParameterInfo.INDEX
@@ -359,13 +365,11 @@ class TemplateEncoder private constructor(private val function: IrSimpleFunction
 
   /** `targetFunction.name`, `targetFunction.hasAnnotation(...)`, ...: compile-time facts about the target. */
   private fun targetFunctionAccess(e: IrCall, target: IrSimpleFunction): TExpr? {
-    val owner = (target.correspondingPropertySymbol?.owner?.parent ?: target.parent) as? IrClass ?: return null
-    if (owner.classId != BevercNames.TARGET_FUNCTION_CLASS_ID) return null
+    val name = memberNameIn(target, BevercNames.TARGET_FUNCTION_CLASS_ID) ?: return null
     val receiver = e.arguments[0] as? IrCall
     if (receiver?.symbol?.owner?.correspondingPropertySymbol?.owner?.fqNameWhenAvailable != BevercNames.TARGET_FUNCTION) {
       fail(e, "TargetFunction members can only be used directly on `targetFunction`")
     }
-    val name = (target.correspondingPropertySymbol?.owner?.name ?: target.name).asString()
     val op = when (name) {
       "name" -> TTargetInfo.NAME
       "parameterCount" -> TTargetInfo.PARAMETER_COUNT

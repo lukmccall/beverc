@@ -17,7 +17,6 @@ import beverc.fir.memberNameSet
 import beverc.ir.BevercTemplateException
 import beverc.ir.IrDeclarations
 import beverc.ir.IrTemplates
-import beverc.model.ClassNames
 import beverc.model.ClassShape
 import beverc.model.FunctionTemplate
 import beverc.model.MemberShape
@@ -575,7 +574,7 @@ private class GeneratedClass(val spec: ClassSpec, val owner: FirClassSymbol<*>, 
  * [BevercPlugin.registerExtensions]; a plugin with its own `FirExtensionRegistrar` registers it there (or a subclass,
  * to keep an existing name): `+{ session: FirSession -> BevercDeclarationGenerator(session, plugin) }`.
  */
-@OptIn(ExperimentalTopLevelDeclarationsGenerationApi::class, SymbolInternals::class, DirectDeclarationsAccess::class)
+@OptIn(SymbolInternals::class, DirectDeclarationsAccess::class)
 public open class BevercDeclarationGenerator(
   session: FirSession,
   private val plugin: BevercPlugin,
@@ -677,7 +676,7 @@ public open class BevercDeclarationGenerator(
   private fun candidatesOf(selector: ClassSelector): List<FirClassSymbol<*>> = when (selector) {
     is ClassSelector.Annotated -> session.predicateBasedProvider.getSymbolsByPredicate(selector.predicate).filterIsInstance<FirClassSymbol<*>>()
     is ClassSelector.Named -> listOfNotNull(
-      ClassNames.firstResolved(selector.fqName) { session.symbolProvider.getClassLikeSymbolByClassId(ClassId.fromString(it)) as? FirClassSymbol<*> }
+      session.findClassByName<FirClassSymbol<*>>(selector.fqName)
     )
     is ClassSelector.Matching -> emptyList() // rejected when the plugin is built
   }
@@ -748,7 +747,7 @@ public open class BevercDeclarationGenerator(
       createFunctionsFromShape(owner, generated.bound(), name, generated.spec.key)
     }
     val siblings = siblingsOf(owner).filter { (spec, siblingContext) -> spec.name(siblingContext) == name }.map { (spec, siblingContext) ->
-      val shape = spec.shape.bind(*spec.typeArguments(siblingContext).toTypedArray())
+      val shape = spec.shape.bind(spec.typeArguments(siblingContext))
       createFunctionFromShape(owner, shape, spec.member, spec.key, name, spec.parameters(siblingContext)).also {
         it.siblingOrigin = SiblingOrigin(siblingContext.original, spec)
       }
@@ -819,15 +818,15 @@ private fun BevercPlugin.supertypeSpecsFor(session: FirSession, owner: FirClassS
 /** The supertypes [plugin]'s rules add to [owner], and why some could not be added. */
 private class AdditionalSupertypes(val types: List<ConeKotlinType>, val problems: List<String>)
 
-/**
- * Resolves [plugin]'s `supertypes(...)` rules for [owner], whose own supertypes are [declared]. A supertype [owner]
- * already has is skipped; the same class with other type arguments is a problem, not silently dropped.
- */
 private fun ConeKotlinType.isInterface(session: FirSession): Boolean {
   val symbol = classId?.let { session.symbolProvider.getClassLikeSymbolByClassId(it) } as? FirRegularClassSymbol
   return symbol?.classKind == ClassKind.INTERFACE
 }
 
+/**
+ * Resolves [plugin]'s `supertypes(...)` rules for [owner], whose own supertypes are [declared]. A supertype [owner]
+ * already has is skipped; the same class with other type arguments is a problem, not silently dropped.
+ */
 private fun FirExtension.additionalSupertypes(
   plugin: BevercPlugin,
   owner: FirClassSymbol<*>,

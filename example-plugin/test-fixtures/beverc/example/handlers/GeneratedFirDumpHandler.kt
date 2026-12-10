@@ -26,9 +26,7 @@ import org.jetbrains.kotlin.test.frontend.fir.FirOutputArtifact
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirAnalysisHandler
 import org.jetbrains.kotlin.test.model.TestModule
 import org.jetbrains.kotlin.test.services.TestServices
-import org.jetbrains.kotlin.test.services.moduleStructure
 import org.jetbrains.kotlin.test.utils.MultiModuleInfoDumper
-import org.jetbrains.kotlin.test.utils.withExtension
 
 /**
  * Dumps the FIR the plugin generated into `*.generated.fir.txt`: the stock `FIR_DUMP` prints the whole test file,
@@ -71,9 +69,7 @@ class GeneratedFirDumpHandler(testServices: TestServices) : FirAnalysisHandler(t
   }
 
   override fun processAfterAllModules(someAssertionWasFailed: Boolean) {
-    val expectedFile = testServices.moduleStructure.originalTestDataFiles.first().withExtension(DUMP_EXTENSION)
-    val dump = if (dumper.isEmpty()) null else dumper.generateResultingDump()
-    assertions.checkGeneratedDump(expectedFile, dump, someAssertionWasFailed)
+    testServices.checkGeneratedDump(DUMP_EXTENSION, dumper, someAssertionWasFailed)
   }
 
   /** The generated declarations of [file] and the classes holding them, or `null` when there are none. */

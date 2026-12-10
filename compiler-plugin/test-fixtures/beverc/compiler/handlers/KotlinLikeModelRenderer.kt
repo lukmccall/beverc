@@ -158,11 +158,11 @@ private class TypeRenderer(private val typeParameters: List<TTypeParameter>) {
     val FUNCTION_TYPE = Regex("""kotlin/Function(\d+)""")
     val UNIT = TType.Class("kotlin/Unit", emptyList(), false)
     val ANY_NULLABLE = TType.Class("kotlin/Any", emptyList(), true)
-
-    /** `kotlin/collections/List` -> `List`, `a/b/Outer.Inner` -> `Outer.Inner`. */
-    fun shortName(classId: String): String = classId.substringAfterLast('/')
   }
 }
+
+/** `kotlin/collections/List` -> `List`, `a/b/Outer.Inner` -> `Outer.Inner`. */
+private fun shortName(classId: String): String = classId.substringAfterLast('/')
 
 private class TemplateRenderer(private val template: FunctionTemplate) {
   private val types = TypeRenderer(template.typeParameters)
@@ -276,88 +276,81 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
     is TExpr.When -> `when`(e)
     is TExpr.TypeOperator -> typeOperator(e)
     is TExpr.Spread -> Rendered("*${operand(e.expression)}", PREFIX)
-    is TExpr.Return, is TExpr.Throw, is TExpr.Loop, is TExpr.Try, is TExpr.Lambda, is TExpr.Vararg,
-    is TExpr.ForEachProperty, is TExpr.ForEachParameter, is TExpr.MapParameters -> Rendered(statementLike(e), LOWEST)
-    // Listed rather than `else`, so that a new kind of expression is a compile error here.
-    is TExpr.GetValue, is TExpr.ConstructorCall, is TExpr.GetObject, is TExpr.GetEnumEntry, is TExpr.GetField,
-    is TExpr.ClassReference, is TExpr.GetClass, is TExpr.StringConcat, is TExpr.Break, is TExpr.Continue,
-    is TExpr.Dynamic, is TExpr.TypeArguments, is TExpr.NamedArgument, is TExpr.TargetInfo, is TExpr.ParameterInfo,
-    -> Rendered(term(e), POSTFIX)
-  }
 
-  private fun assignment(e: TExpr.SetValue): Rendered = Rendered("${value(e.ref)} = ${expr(e.value)}", LOWEST)
-
-  /** Expressions that are a single term: values, calls by name, references. */
-  private fun term(e: TExpr): String = when (e) {
-    is TExpr.GetValue -> value(e.ref)
+    // Single terms: values, calls by name, references.
+    is TExpr.GetValue -> term(value(e.ref))
     is TExpr.ConstructorCall -> {
       val classTypeArguments = e.typeArguments.dropLast(e.constructorTypeArgumentsCount)
-      shortName(e.classId) + typeArguments(classTypeArguments) + arguments(e.arguments)
+      term(shortName(e.classId) + typeArguments(classTypeArguments) + arguments(e.arguments))
     }
-    is TExpr.GetObject -> shortName(e.classId)
-    is TExpr.GetEnumEntry -> "${shortName(e.classId)}.${e.entryName}"
-    is TExpr.GetField -> "${e.receiver?.let { operand(it) } ?: shortName(e.classId)}.${e.fieldName}"
-    is TExpr.ClassReference -> "${types.type(e.classType)}::class"
-    is TExpr.GetClass -> "${operand(e.argument)}::class"
-    is TExpr.StringConcat -> stringTemplate(e.arguments)
-    is TExpr.Break -> "break" + (loopLabels[e.loopId]?.let { "@$it" } ?: "")
-    is TExpr.Continue -> "continue" + (loopLabels[e.loopId]?.let { "@$it" } ?: "")
-    is TExpr.Dynamic -> dynamic(e)
-    is TExpr.TypeArguments -> "typeArgs(${e.types.joinToString(", ") { expr(it) }})"
-    is TExpr.NamedArgument -> "arg(${expr(e.name)}, ${expr(e.value)})"
-    is TExpr.TargetInfo -> "targetFunction." + when (e.op) {
+    is TExpr.GetObject -> term(shortName(e.classId))
+    is TExpr.GetEnumEntry -> term("${shortName(e.classId)}.${e.entryName}")
+    is TExpr.GetField -> term("${e.receiver?.let { operand(it) } ?: shortName(e.classId)}.${e.fieldName}")
+    is TExpr.ClassReference -> term("${types.type(e.classType)}::class")
+    is TExpr.GetClass -> term("${operand(e.argument)}::class")
+    is TExpr.StringConcat -> term(stringTemplate(e.arguments))
+    is TExpr.Break -> term("break" + (loopLabels[e.loopId]?.let { "@$it" } ?: ""))
+    is TExpr.Continue -> term("continue" + (loopLabels[e.loopId]?.let { "@$it" } ?: ""))
+    is TExpr.Dynamic -> term(dynamic(e))
+    is TExpr.TypeArguments -> term("typeArgs(${e.types.joinToString(", ") { expr(it) }})")
+    is TExpr.NamedArgument -> term("arg(${expr(e.name)}, ${expr(e.value)})")
+    is TExpr.TargetInfo -> term("targetFunction." + when (e.op) {
       TTargetInfo.NAME -> "name"
       TTargetInfo.PARAMETER_COUNT -> "parameterCount"
       TTargetInfo.HAS_ANNOTATION -> "hasAnnotation(${e.argument?.let(::expr).orEmpty()})"
-    }
-    is TExpr.ParameterInfo -> "${locals[e.parameterLocal] ?: "p"}." + when (e.op) {
+    })
+    is TExpr.ParameterInfo -> term("${locals[e.parameterLocal] ?: "p"}." + when (e.op) {
       TParameterInfo.NAME -> "name"
       TParameterInfo.INDEX -> "index"
       TParameterInfo.VALUE -> "value"
       TParameterInfo.HAS_ANNOTATION -> "hasAnnotation(${e.argument?.let(::expr).orEmpty()})"
       TParameterInfo.IS_SUBTYPE_OF -> "isSubtypeOf(${e.argument?.let(::expr).orEmpty()})"
-    }
-    else -> error("Not a term: $e")
-  }
+    })
 
-  /** Expressions that read as statements or blocks: never an operand without parentheses. */
-  private fun statementLike(e: TExpr): String = when (e) {
+    // Statements and blocks: never an operand without parentheses.
     is TExpr.Return -> {
       val label = when {
         e.targetId != TEMPLATE_ID -> "@" + lambdaLabel(e.targetId)
         template.isLambda -> "@template"
         else -> ""
       }
-      "return$label" + if (e.value.isUnit()) "" else " " + expr(e.value)
+      statementLike("return$label" + if (e.value.isUnit()) "" else " " + expr(e.value))
     }
-    is TExpr.Throw -> "throw ${expr(e.value)}"
-    is TExpr.Loop -> loop(e)
-    is TExpr.Try -> buildString {
+    is TExpr.Throw -> statementLike("throw ${expr(e.value)}")
+    is TExpr.Loop -> statementLike(loop(e))
+    is TExpr.Try -> statementLike(buildString {
       append("try ").append(braced(e.tryResult))
       for (catch in e.catches) {
         locals[catch.parameter.id] = catch.parameter.name
         append(" catch (${catch.parameter.name}: ${types.type(catch.parameter.type)}) ").append(braced(catch.result))
       }
       e.finallyExpression?.let { append(" finally ").append(braced(it)) }
-    }
-    is TExpr.Lambda -> lambda(e)
-    is TExpr.Vararg -> e.elements.joinToString(", ") { expr(it) }
+    })
+    is TExpr.Lambda -> statementLike(lambda(e))
+    is TExpr.Vararg -> statementLike(e.elements.joinToString(", ") { expr(it) })
     is TExpr.ForEachProperty -> {
       locals[e.nameLocal] = e.nameVariable
       locals[e.valueLocal] = e.valueVariable
-      "${operand(e.receiver)}.forEachProperty { ${e.nameVariable}, ${e.valueVariable} ->\n" +
-        "${indent(statements(e.body.withoutTrailingUnit()))}\n}"
+      statementLike(
+        "${operand(e.receiver)}.forEachProperty { ${e.nameVariable}, ${e.valueVariable} ->\n" +
+          "${indent(statements(e.body.withoutTrailingUnit()))}\n}"
+      )
     }
     is TExpr.ForEachParameter -> {
       locals[e.parameterLocal] = "p"
-      "forEachParameter { p ->\n${indent(statements(e.body.withoutTrailingUnit()))}\n}"
+      statementLike("forEachParameter { p ->\n${indent(statements(e.body.withoutTrailingUnit()))}\n}")
     }
     is TExpr.MapParameters -> {
       locals[e.parameterLocal] = "p"
-      "mapParameters { p ->\n${indent(statements(e.statements + e.result))}\n}"
+      statementLike("mapParameters { p ->\n${indent(statements(e.statements + e.result))}\n}")
     }
-    else -> error("Not statement-like: $e")
   }
+
+  private fun term(text: String) = Rendered(text, POSTFIX)
+
+  private fun statementLike(text: String) = Rendered(text, LOWEST)
+
+  private fun assignment(e: TExpr.SetValue): Rendered = Rendered("${value(e.ref)} = ${expr(e.value)}", LOWEST)
 
   private fun const(e: TExpr.Const): String = when (e.kind) {
     TConstKind.NULL -> "null"
@@ -796,8 +789,6 @@ private class TemplateRenderer(private val template: FunctionTemplate) {
       "plusAssign" to "+=", "minusAssign" to "-=", "timesAssign" to "*=", "divAssign" to "/=", "remAssign" to "%=",
     )
     val NEGATIONS = mapOf("EXCLEQ" to "!=", "EXCLEQEQ" to "!==")
-
-    fun shortName(classId: String): String = classId.substringAfterLast('/')
 
     fun lambdaLabel(id: Int): String = "lambda$id"
 
