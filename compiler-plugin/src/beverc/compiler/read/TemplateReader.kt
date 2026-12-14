@@ -27,7 +27,7 @@ internal class TemplateReader(
   /** [function] is a template lambda (`template { a: Int -> ... }`): it may capture values, see [capturedValues]. */
   private val isLambda: Boolean = false
 ) {
-  private val types = TypeContext(function.typeParameters, "the template")
+  private val types = TypeContext(typeParameters = function.typeParameters, "the template")
   private val receiverParameter = function.parameters.firstOrNull { it.kind == IrParameterKind.ExtensionReceiver }
   private val regularParameters = function.parameters.filter { it.kind == IrParameterKind.Regular }
 

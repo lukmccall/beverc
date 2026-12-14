@@ -1,6 +1,5 @@
 package beverc.compiler.read.type
 
-import beverc.compiler.read.element.ElementReader
 import beverc.compiler.read.fail
 import beverc.model.TType
 import org.jetbrains.kotlin.ir.IrElement
@@ -12,9 +11,6 @@ import org.jetbrains.kotlin.ir.util.render
 /**
  * Reads one kind of IR type, by its classifier [S], into its [TType]. The [TypeContext] holds the type parameters in
  * scope; the reader reads the type arguments with it.
- *
- * A type is not an [IrElement] (and a [TType] is not a `TExpr`), and signatures have types outside of any body, so
- * types have readers of their own, next to the [ElementReader]s.
  */
 internal abstract class TypeReader<S : IrClassifierSymbol>(val symbolClass: Class<S>) {
   /** Whether this reader reads the types of [classifier] (one of [symbolClass]). */
@@ -46,8 +42,12 @@ internal abstract class TypeReader<S : IrClassifierSymbol>(val symbolClass: Clas
 
     /** The model of [type], used at [at]. */
     fun readType(type: IrType, at: IrElement, context: TypeContext): TType {
-      val simple = type as? IrSimpleType ?: fail(at, "type ${type.render()}")
-      val reader = ALL.firstOrNull { it.acceptsAny(simple.classifier) } ?: fail(at, "type ${type.render()}")
+      val simple = type as? IrSimpleType
+        ?: fail(at, "type ${type.render()}")
+
+      val reader = ALL.firstOrNull { it.acceptsAny(simple.classifier) }
+        ?: fail(at, "type ${type.render()}")
+
       return reader.readAny(simple, at, context)
     }
   }

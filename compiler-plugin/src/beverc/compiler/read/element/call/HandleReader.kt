@@ -134,13 +134,13 @@ internal data object HandleReader : BevercApiReader() {
     }
     val arguments = varargElements(context, call, varargIndex?.let { call.arguments[it] }, name)
     return TExpr.Dynamic(
-      TDynamicOp.CALL_REF,
-      ref,
-      receiver,
-      null,
-      emptyList(),
-      arguments,
-      context.type(call.type, call)
+      op = TDynamicOp.CALL_REF,
+      name = ref,
+      receiver = receiver,
+      extensionReceiver = null,
+      typeArguments = emptyList(),
+      arguments = arguments,
+      type = context.type(call.type, call)
     )
   }
 }

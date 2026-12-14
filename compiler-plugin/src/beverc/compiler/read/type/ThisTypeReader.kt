@@ -11,9 +11,11 @@ import org.jetbrains.kotlin.ir.util.classId
 
 /** `beverc.This`, or a mirror without a name: the class the template is generated into. */
 internal data object ThisTypeReader : ClassTypes() {
-  override fun accepts(classifier: IrClassSymbol): Boolean =
-    classifier.owner.classId == BevercNames.THIS_CLASS_ID || classifier.owner.mirrorTarget() == ""
+  override fun accepts(classifier: IrClassSymbol): Boolean {
+    return classifier.owner.classId == BevercNames.THIS_CLASS_ID || classifier.owner.mirrorTarget() == ""
+  }
 
-  override fun read(type: IrSimpleType, classifier: IrClassSymbol, at: IrElement, context: TypeContext): TType =
-    TType.This(type.isMarkedNullable())
+  override fun read(type: IrSimpleType, classifier: IrClassSymbol, at: IrElement, context: TypeContext): TType {
+    return TType.This(type.isMarkedNullable())
+  }
 }

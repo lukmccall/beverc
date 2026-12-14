@@ -26,7 +26,7 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 
 /** Reads a `@Shape` class into a [ClassShape]: declarations and signatures only, bodies are ignored. */
 internal class ShapeReader(private val shape: IrClass) {
-  private val types = TypeContext(shape.typeParameters, "shape '${shape.name}'")
+  private val types = TypeContext(typeParameters = shape.typeParameters, "shape '${shape.name}'")
 
   fun read(): ClassShape {
     val kind = when (shape.kind) {

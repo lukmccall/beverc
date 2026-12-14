@@ -13,8 +13,15 @@ import org.jetbrains.kotlin.ir.util.render
 /** A class of the target compilation (not of the plugin), by its class id. */
 internal data object ClassTypeReader : ClassTypes() {
   override fun read(type: IrSimpleType, classifier: IrClassSymbol, at: IrElement, context: TypeContext): TType {
-    val classId = classifier.owner.classId ?: fail(at, "local class type ${type.render()}")
+    val classId = classifier.owner.classId
+      ?: fail(at, "local class type ${type.render()}")
+
     checkAvailableInTarget(classifier.owner, at)
-    return TType.Class(classId.asString(), type.arguments.map { context.typeArgument(it, at) }, type.isMarkedNullable())
+
+    return TType.Class(
+      classId = classId.asString(),
+      arguments = type.arguments.map { context.typeArgument(it, at) },
+      isNullable = type.isMarkedNullable()
+    )
   }
 }
