@@ -6,7 +6,6 @@ import beverc.ir.IrSignatures
 import beverc.ir.SymbolCache
 import beverc.model.TAccessor
 import beverc.model.TCallee
-import beverc.model.TExpr
 import beverc.model.TType
 import beverc.model.TTypeArgument
 import beverc.plugin.findClassByName
@@ -14,14 +13,39 @@ import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.IrStatement
-import org.jetbrains.kotlin.ir.declarations.*
-import org.jetbrains.kotlin.ir.expressions.*
-import org.jetbrains.kotlin.ir.expressions.impl.*
+import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithVisibility
+import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.declarations.IrParameterKind
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.declarations.IrVariable
+import org.jetbrains.kotlin.ir.expressions.IrBlock
+import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrGetObjectValue
+import org.jetbrains.kotlin.ir.expressions.IrGetValue
+import org.jetbrains.kotlin.ir.expressions.IrReturn
+import org.jetbrains.kotlin.ir.expressions.IrReturnableBlock
+import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
+import org.jetbrains.kotlin.ir.expressions.IrStatementOriginImpl
+import org.jetbrains.kotlin.ir.expressions.impl.IrReturnImpl
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
-import org.jetbrains.kotlin.ir.types.*
+import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.IrTypeArgument
+import org.jetbrains.kotlin.ir.types.IrTypeSystemContextImpl
+import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.impl.IrStarProjectionImpl
 import org.jetbrains.kotlin.ir.types.impl.makeTypeProjection
+import org.jetbrains.kotlin.ir.types.isMarkedNullable
+import org.jetbrains.kotlin.ir.types.isNothing
+import org.jetbrains.kotlin.ir.types.isNullableNothing
+import org.jetbrains.kotlin.ir.types.isUnit
+import org.jetbrains.kotlin.ir.types.makeNullable
+import org.jetbrains.kotlin.ir.types.typeWithArguments
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.isSubtypeOf
 import org.jetbrains.kotlin.ir.util.isSubtypeOfClass
@@ -73,10 +97,11 @@ internal class MaterializeSite(
    */
   fun tidy(statements: List<IrStatement>): List<IrStatement> {
     val flat = statements.flatMap { statement ->
-      when {
-        statement is IrGetObjectValue && statement.type.isUnit() -> emptyList()
-        statement is IrBlock && statement !is IrReturnableBlock && statement.origin == null && statement.type.isUnit() &&
-            statement.statements.none { it is IrVariable } -> tidy(statement.statements)
+      when (statement) {
+        is IrGetObjectValue if statement.type.isUnit() -> emptyList()
+        is IrBlock if statement !is IrReturnableBlock && statement.origin == null && statement.type.isUnit() &&
+          statement.statements.none { it is IrVariable } -> tidy(statement.statements)
+
         else -> listOf(statement)
       }
     }
@@ -184,12 +209,28 @@ internal class MaterializeSite(
   }
 
   private fun builtinFunctions(): List<IrSimpleFunctionSymbol> = with(builtIns) {
-    listOf(
-      eqeqSymbol, eqeqeqSymbol, checkNotNullSymbol, andandSymbol, ororSymbol,
-      noWhenBranchMatchedExceptionSymbol, illegalArgumentExceptionSymbol, throwCceSymbol, throwIseSymbol,
-      dataClassArrayMemberHashCodeSymbol, dataClassArrayMemberToStringSymbol,
-    ) + lessFunByOperandType.values + lessOrEqualFunByOperandType.values + greaterFunByOperandType.values +
-        greaterOrEqualFunByOperandType.values + ieee754equalsFunByOperandType.values
+    buildList {
+      addAll(
+        listOf(
+          this@with.eqeqSymbol,
+          this@with.eqeqeqSymbol,
+          this@with.checkNotNullSymbol,
+          this@with.andandSymbol,
+          this@with.ororSymbol,
+          this@with.noWhenBranchMatchedExceptionSymbol,
+          this@with.illegalArgumentExceptionSymbol,
+          this@with.throwCceSymbol,
+          this@with.throwIseSymbol,
+          this@with.dataClassArrayMemberHashCodeSymbol,
+          this@with.dataClassArrayMemberToStringSymbol,
+        )
+      )
+      addAll(this@with.lessFunByOperandType.values)
+      addAll(this@with.lessOrEqualFunByOperandType.values)
+      addAll(this@with.greaterFunByOperandType.values)
+      addAll(this@with.greaterOrEqualFunByOperandType.values)
+      addAll(this@with.ieee754equalsFunByOperandType.values)
+    }
   }
 
   fun origin(name: String?): IrStatementOrigin? = name?.let(::IrStatementOriginImpl)

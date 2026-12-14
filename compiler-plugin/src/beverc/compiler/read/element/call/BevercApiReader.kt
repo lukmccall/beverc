@@ -8,8 +8,13 @@ import org.jetbrains.kotlin.ir.expressions.*
 
 /** A function of the `beverc` package (`beverc-runtime`): an intrinsic, read by name. */
 internal sealed class BevercApiReader : SpecialCallReader {
-  final override fun read(call: IrCall, target: IrSimpleFunction, context: ReadContext): TExpr? =
-    if (target.isBevercApi) read(call, target, target.name.asString(), context) else null
+  final override fun read(call: IrCall, target: IrSimpleFunction, context: ReadContext): TExpr? {
+    return if (target.isBevercApi) {
+      read(call, target, target.name.asString(), context)
+    } else {
+      null
+    }
+  }
 
   abstract fun read(call: IrCall, target: IrSimpleFunction, name: String, context: ReadContext): TExpr?
 }

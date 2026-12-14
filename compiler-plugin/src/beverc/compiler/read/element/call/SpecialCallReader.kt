@@ -1,9 +1,9 @@
 package beverc.compiler.read.element.call
 
 import beverc.compiler.read.element.ReadContext
-import beverc.model.*
+import beverc.model.TExpr
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.expressions.IrCall
 
 /**
  * Reads one kind of special call in a template: a beverc intrinsic or a mirror member. These calls do not become a
@@ -25,5 +25,15 @@ internal sealed interface SpecialCallReader {
       ByNameReader,
       MirrorMemberReader,
     )
+
+    fun readSpecial(call: IrCall, target: IrSimpleFunction, context: ReadContext): TExpr? {
+      for (reader in ALL) {
+        val expr = reader.read(call, target, context)
+        if (expr != null) {
+          return expr
+        }
+      }
+      return null
+    }
   }
 }

@@ -3,11 +3,19 @@ package beverc.compiler.read.element.call
 import beverc.compiler.BevercNames
 import beverc.compiler.read.element.ReadContext
 import beverc.compiler.read.fail
-import beverc.model.*
+import beverc.model.TConstKind
+import beverc.model.TDynamicOp
+import beverc.model.TExpr
+import beverc.model.TType
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrClassReference
+import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrSpreadElement
+import org.jetbrains.kotlin.ir.expressions.IrVararg
+import org.jetbrains.kotlin.ir.expressions.IrVarargElement
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.name.ClassId
@@ -24,7 +32,10 @@ internal fun stringConst(value: String) = TExpr.Const(TConstKind.STRING, value, 
 internal fun memberNameIn(target: IrSimpleFunction, classId: ClassId): String? {
   val property = target.correspondingPropertySymbol?.owner
   val owner = (property?.parent ?: target.parent) as? IrClass
-  if (owner?.classId != classId) return null
+  if (owner?.classId != classId) {
+    return null
+  }
+
   return (property?.name ?: target.name).asString()
 }
 
@@ -33,12 +44,19 @@ internal fun memberNameIn(target: IrSimpleFunction, classId: ClassId): String? {
  * its fully qualified name; the class itself is never loaded).
  */
 internal fun nameArgument(context: ReadContext, at: IrElement, argument: IrExpression?, what: String): TExpr? {
-  if (argument == null) return null
+  if (argument == null) {
+    return null
+  }
+
   if (argument is IrClassReference) {
-    val irClass = (argument.symbol.owner as? IrClass) ?: fail(at, "class literal of a type parameter in $what")
-    val classId = irClass.classId ?: fail(at, "class literal of a local class in $what")
+    val irClass = (argument.symbol.owner as? IrClass)
+      ?: fail(at, "class literal of a type parameter in $what")
+    val classId = irClass.classId
+      ?: fail(at, "class literal of a local class in $what")
+
     return stringConst(classId.asSingleFqName().asString())
   }
+
   return context.expr(argument) // must be constant when the template is applied (checked then)
 }
 
@@ -60,6 +78,7 @@ private fun varargElement(context: ReadContext, call: IrCall, element: IrVarargE
       }
       spread
     }
+
     is IrExpression -> namedArgumentOrExpr(context, element)
     else -> fail(call, "vararg element ${element::class.simpleName}")
   }
@@ -70,12 +89,26 @@ private fun namedArgumentOrExpr(context: ReadContext, element: IrExpression): TE
   val callee = call?.symbol?.owner
   if (callee != null && callee.fqNameWhenAvailable == BevercNames.TYPE_ARGS_INTRINSIC) {
     val types = (call.arguments[0] as? IrVararg)?.elements.orEmpty().map { element ->
-      val read = context.expr(element as? IrExpression ?: fail(call, "typeArgs(*...)"))
-      if (read !is TExpr.GetValue) fail(call, "typeArgs() takes TypeRefs captured by the template lambda")
+      val read = context.expr(
+        element as? IrExpression
+          ?: fail(call, "typeArgs(*...)")
+      )
+
+      if (read !is TExpr.GetValue) {
+        fail(call, "typeArgs() takes TypeRefs captured by the template lambda")
+      }
       read
     }
+
     return TExpr.TypeArguments(types)
   }
-  if (callee == null || callee.fqNameWhenAvailable != BevercNames.ARG_INTRINSIC) return context.expr(element)
-  return TExpr.NamedArgument(context.expr(call.arguments[0]!!), context.expr(call.arguments[1]!!))
+
+  if (callee == null || callee.fqNameWhenAvailable != BevercNames.ARG_INTRINSIC) {
+    return context.expr(element)
+  }
+
+  return TExpr.NamedArgument(
+    name = context.expr(call.arguments[0]!!),
+    value = context.expr(call.arguments[1]!!)
+  )
 }

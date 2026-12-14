@@ -3,17 +3,22 @@ package beverc.compiler.read.element.call
 import beverc.compiler.BevercNames
 import beverc.compiler.read.element.ReadContext
 import beverc.compiler.read.fail
-import beverc.model.*
+import beverc.model.TExpr
+import beverc.model.TParameterInfo
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.expressions.*
+import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrGetValue
 
 /** `p.name`, `p.value`, ... on the `TemplateParameter` of forEachParameter / mapParameters. */
 internal data object TemplateParameterReader : SpecialCallReader {
   override fun read(call: IrCall, target: IrSimpleFunction, context: ReadContext): TExpr? {
-    val name = memberNameIn(target, BevercNames.TEMPLATE_PARAMETER_CLASS_ID) ?: return null
+    val name = memberNameIn(target, BevercNames.TEMPLATE_PARAMETER_CLASS_ID)
+      ?: return null
+
     val receiver = call.arguments[0] as? IrGetValue
     val parameter = receiver?.let { context.templateParameter(it.symbol) }
       ?: fail(call, "TemplateParameter members can only be used on the parameter of forEachParameter / mapParameters")
+
     val op = when (name) {
       "name" -> TParameterInfo.NAME
       "index" -> TParameterInfo.INDEX
@@ -22,6 +27,18 @@ internal data object TemplateParameterReader : SpecialCallReader {
       "isSubtypeOf" -> TParameterInfo.IS_SUBTYPE_OF
       else -> fail(call, "TemplateParameter.$name")
     }
-    return TExpr.ParameterInfo(parameter, op, nameArgument(context, call, call.arguments.getOrNull(1), "TemplateParameter.$name"))
+
+    val argument = nameArgument(
+      context = context,
+      at = call,
+      argument = call.arguments.getOrNull(1),
+      what = "TemplateParameter.$name"
+    )
+
+    return TExpr.ParameterInfo(
+      parameter = parameter,
+      op = op,
+      argument = argument
+    )
   }
 }
