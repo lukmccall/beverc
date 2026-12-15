@@ -48,8 +48,6 @@ internal class ReadContext private constructor(
   /** A context for a nested scope. */
   fun nested(): ReadContext = ReadContext(this, types, captures)
 
-  // ------------------------------------------------------------------------------------------------ elements
-
   fun statement(s: IrStatement): TExpr = readElement(s, this)
 
   fun expr(e: IrExpression): TExpr = readElement(e, this)
@@ -59,8 +57,6 @@ internal class ReadContext private constructor(
   /** The class id of [irClass], as the model refers to classes. */
   fun classId(irClass: IrClass, at: IrElement): String =
     (irClass.classId ?: fail(at, "local class ${irClass.name}")).asString()
-
-  // ------------------------------------------------------------------------------------------------ values
 
   /** Declares the value [symbol] (a variable, a parameter) in this scope. */
   fun declare(symbol: IrValueSymbol): TValueSymbol =
@@ -89,11 +85,10 @@ internal class ReadContext private constructor(
       context.values[symbol]?.let { return it }
       context = context.outer
     }
+
     return captures?.capture(symbol, types, at)
       ?: fail(at, "reference to '${symbol.owner.name}' declared outside of the template")
   }
-
-  // ------------------------------------------------------------------------------------------------ control flow
 
   fun declareLoop(loop: IrLoop): TLoopSymbol = TLoopSymbol(loop.label).also { loops[loop] = it }
 

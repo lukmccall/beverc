@@ -118,7 +118,13 @@ internal data object TemplateIntrinsic : Intrinsic {
         endOffset = end,
         type = anyArray,
         varargElementType = builtIns.anyNType,
-        elements = reader.capturedValues.map { IrGetValueImpl(startOffset = start, endOffset = end, symbol = it) },
+        elements = reader.capturedValues.map {
+          IrGetValueImpl(
+            startOffset = start,
+            endOffset = end,
+            symbol = it
+          )
+        },
       )
     }
 

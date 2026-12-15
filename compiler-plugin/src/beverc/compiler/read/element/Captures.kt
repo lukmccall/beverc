@@ -20,25 +20,40 @@ internal class Captures(names: Collection<String>) {
   private val captured = LinkedHashMap<IrValueSymbol, TParameter>()
 
   /** The captured values, in the order of [parameters]. */
-  val values: List<IrValueSymbol> get() = captured.keys.toList()
+  val values: List<IrValueSymbol>
+    get() = captured.keys.toList()
 
   /** The splice parameters the captured values became, in the order they were captured. */
-  val parameters: List<TParameter> get() = captured.values.toList()
+  val parameters: List<TParameter>
+    get() = captured.values.toList()
 
   /** The symbol of the splice parameter that [symbol] (captured at [at]) became. */
-  fun capture(symbol: IrValueSymbol, types: TypeContext, at: IrElement): TValueSymbol = captured.getOrPut(symbol) {
-    val owner = symbol.owner
-    val type = types.type(owner.type, at)
-    if ((type as? TType.Class)?.classId !in BevercNames.SPLICEABLE_TYPES) {
-      fail(
-        at,
-        "captured value '${owner.name}' of type ${owner.type.render()}; a template lambda can only capture " +
-          "values of primitive or String types, or beverc handles (FunctionRef, ExprRef, ...; assign the value to " +
-          "a local `val` first)",
+  fun capture(symbol: IrValueSymbol, types: TypeContext, at: IrElement): TValueSymbol {
+    return captured.getOrPut(symbol) {
+      val owner = symbol.owner
+      val type = types.type(owner.type, at)
+      if ((type as? TType.Class)?.classId !in BevercNames.SPLICEABLE_TYPES) {
+        fail(
+          at,
+          "captured value '${owner.name}' of type ${owner.type.render()}; a template lambda can only capture " +
+            "values of primitive or String types, or beverc handles (FunctionRef, ExprRef, ...; assign the value to " +
+            "a local `val` first)",
+        )
+      }
+      var name = owner.name.asString()
+      while (!names.add(name)) {
+        name += "_"
+      }
+
+      TParameter(
+        symbol = TValueSymbol(name),
+        type = type,
+        isSplice = true,
+        varargElementType = null,
+        isCrossinline = false,
+        isNoinline = false,
+        defaultValue = null
       )
-    }
-    var name = owner.name.asString()
-    while (!names.add(name)) name += "_"
-    TParameter(TValueSymbol(name), type, isSplice = true, null, isCrossinline = false, isNoinline = false, null)
-  }.symbol
+    }.symbol
+  }
 }

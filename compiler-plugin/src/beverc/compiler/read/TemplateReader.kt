@@ -5,8 +5,18 @@ import beverc.compiler.read.element.Captures
 import beverc.compiler.read.element.ElementReader
 import beverc.compiler.read.element.ReadContext
 import beverc.compiler.read.type.TypeContext
-import beverc.model.*
-import org.jetbrains.kotlin.ir.declarations.*
+import beverc.model.FunctionTemplate
+import beverc.model.TExpr
+import beverc.model.TParameter
+import beverc.model.TReturnTarget
+import beverc.model.TType
+import beverc.model.TValueRef
+import beverc.model.TValueSymbol
+import beverc.model.TVisibility
+import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrParameterKind
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrExpressionBody
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
@@ -36,28 +46,54 @@ internal class TemplateReader(
   } else {
     null
   }
-  val capturedValues: List<IrValueSymbol> get() = captures?.values.orEmpty()
+
+  val capturedValues: List<IrValueSymbol>
+    get() = captures?.values.orEmpty()
 
   fun read(): FunctionTemplate {
     validateDeclaration()
+
     val context = ReadContext.root(types, captures)
+
     receiverParameter?.let { context.declare(it.symbol, TValueRef.Receiver) }
     context.declareReturnTarget(function.symbol, TReturnTarget.Template)
-    val symbols = regularParameters.map { context.declare(it.symbol) }
-    val declared = regularParameters.zip(symbols).map { (p, symbol) -> parameter(p, symbol, context) }
+
+    val symbols = regularParameters
+      .map { context.declare(it.symbol) }
+
+    val declared = regularParameters
+      .zip(symbols)
+      .map { (p, symbol) -> parameter(p, symbol, context) }
+
     val body = when (val body = function.body) {
       is IrBlockBody ->
-        TExpr.Block(body.statements.map(context::statement), UNIT, origin = null, isComposite = false)
+        TExpr.Block(
+          statements = body.statements.map(context::statement),
+          type = UNIT,
+          origin = null,
+          isComposite = false
+        )
+
       is IrExpressionBody -> TExpr.Block(
-        listOf(TExpr.Return(TReturnTarget.Template, context.expr(body.expression))), UNIT, origin = null,
+        statements = listOf(
+          TExpr.Return(
+            target = TReturnTarget.Template,
+            value = context.expr(body.expression)
+          )
+        ),
+        type = UNIT,
+        origin = null,
         isComposite = false,
       )
+
       else -> fail(function, "template '${function.name}' must have a body")
     }
+
     // The captures are known once the body is read.
     val parameters = declared + captures?.parameters.orEmpty()
-    if (isLambda) {
-      return FunctionTemplate(
+
+    return if (isLambda) {
+      FunctionTemplate(
         name = "lambda",
         visibility = TVisibility.PUBLIC,
         isOperator = false,
@@ -69,18 +105,19 @@ internal class TemplateReader(
         body = body,
         isLambda = true,
       )
+    } else {
+      FunctionTemplate(
+        name = function.name.asString(),
+        visibility = visibility(function.visibility),
+        isOperator = function.isOperator,
+        isInfix = function.isInfix,
+        typeParameters = function.typeParameters.map(types::typeParameter),
+        receiverType = receiverParameter?.let { types.type(it.type, it) },
+        parameters = parameters,
+        returnType = types.type(function.returnType, function),
+        body = body,
+      )
     }
-    return FunctionTemplate(
-      name = function.name.asString(),
-      visibility = visibility(function.visibility),
-      isOperator = function.isOperator,
-      isInfix = function.isInfix,
-      typeParameters = function.typeParameters.map(types::typeParameter),
-      receiverType = receiverParameter?.let { types.type(it.type, it) },
-      parameters = parameters,
-      returnType = types.type(function.returnType, function),
-      body = body,
-    )
   }
 
   private fun validateDeclaration() {
@@ -90,11 +127,26 @@ internal class TemplateReader(
       }
       return
     }
-    if (function.parent !is IrFile) fail(function, "templates must be top-level functions")
-    if (function.isSuspend) fail(function, "suspend templates")
-    if (function.isInline) fail(function, "inline templates")
-    if (function.isExpect) fail(function, "expect templates")
-    if (function.parameters.any { it.kind == IrParameterKind.Context }) fail(function, "context parameters")
+
+    if (function.parent !is IrFile) {
+      fail(function, "templates must be top-level functions")
+    }
+
+    if (function.isSuspend) {
+      fail(function, "suspend templates")
+    }
+
+    if (function.isInline) {
+      fail(function, "inline templates")
+    }
+
+    if (function.isExpect) {
+      fail(function, "expect templates")
+    }
+
+    if (function.parameters.any { it.kind == IrParameterKind.Context }) {
+      fail(function, "context parameters")
+    }
   }
 
   private fun parameter(p: IrValueParameter, symbol: TValueSymbol, context: ReadContext): TParameter {
@@ -105,8 +157,12 @@ internal class TemplateReader(
       if (classId !in BevercNames.SPLICEABLE_TYPES || p.varargElementType != null) {
         fail(p, "splice parameter '${p.name}' must have a primitive, String or beverc handle type")
       }
-      if (p.defaultValue != null) fail(p, "splice parameter '${p.name}' cannot have a default value")
+
+      if (p.defaultValue != null){
+        fail(p, "splice parameter '${p.name}' cannot have a default value")
+      }
     }
+
     return TParameter(
       symbol = symbol,
       type = type,
