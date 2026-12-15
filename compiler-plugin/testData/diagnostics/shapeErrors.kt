@@ -27,3 +27,5 @@ abstract class Nested {
   <!UNSUPPORTED_IN_TEMPLATE!>class Inner<!>
 }
 
+// Only calls of the intrinsic are rewritten: a reference to it would throw when invoked.
+val shapeReference: (kotlin.reflect.KClass<*>) -> beverc.model.ClassShape = <!INTRINSIC_REFERENCE!>::shape<!>

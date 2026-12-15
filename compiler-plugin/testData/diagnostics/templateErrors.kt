@@ -19,3 +19,7 @@ val notTemplate = <!NOT_A_TEMPLATE_REFERENCE!>template(::notATemplate)<!>
 val unknownName = <!TEMPLATE_NOT_FOUND!>template("doesNotExist")<!>
 
 val genericByName = template("generic")
+
+// Only calls of the intrinsic are rewritten: a reference to it would throw when invoked.
+val templateByName: (String) -> beverc.model.FunctionTemplate = <!INTRINSIC_REFERENCE!>::template<!>
+val templateByFunction: (Function<*>) -> beverc.model.FunctionTemplate = <!INTRINSIC_REFERENCE!>::template<!>

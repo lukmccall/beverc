@@ -18,6 +18,9 @@ object BevercErrors : KtDiagnosticsContainer() {
   /** `supertypes(...)` argument is not a class literal of a `@Mirror` with a name, or the overload is referenced. */
   val NOT_A_MIRROR_REFERENCE by error0<KtElement>()
 
+  /** A callable reference to an intrinsic (`::template`, `::shape`): only its calls are rewritten. */
+  val INTRINSIC_REFERENCE by error1<KtElement, String>()
+
   /** `template(...)` / `shape(...)` refers to a declaration of another module, whose model is not available. */
   val TEMPLATE_FROM_OTHER_MODULE by error1<KtElement, String>()
 
@@ -47,6 +50,11 @@ object BevercErrorMessages : BaseDiagnosticRendererFactory() {
       BevercErrors.NOT_A_MIRROR_REFERENCE,
       "'supertypes(KClass)' must be called directly with a class literal of a '@Mirror' with a class name, " +
         "e.g. '@Mirror(\"com.example.Foo\") interface FooMirror'.",
+    )
+    map.put(
+      BevercErrors.INTRINSIC_REFERENCE,
+      "''{0}'' is a compiler intrinsic: it must be called directly, not referenced.",
+      TO_STRING,
     )
     map.put(
       BevercErrors.TEMPLATE_FROM_OTHER_MODULE,

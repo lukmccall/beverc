@@ -1,5 +1,6 @@
 package beverc.compiler
 
+import beverc.compiler.bake.ModelBaker
 import beverc.compiler.intrinsics.IntrinsicContext
 import beverc.compiler.intrinsics.IntrinsicLowering
 import beverc.compiler.read.CapturedModels
@@ -19,10 +20,18 @@ import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
  */
 class BevercIrGenerationExtension : IrGenerationExtension {
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val context = IntrinsicContext(pluginContext, CapturedModels.read(moduleFragment, pluginContext))
+    val models = CapturedModels.read(moduleFragment, pluginContext)
+    val baker = ModelBaker(pluginContext)
+
     for (file in moduleFragment.files) {
-      file.transformChildrenVoid(IntrinsicLowering(file, context))
-      context.baker.addGeneratedFunctions(file)
+      val context = IntrinsicContext(
+        plugin = pluginContext,
+        models = models,
+        baker = baker,
+        file = file
+      )
+      file.transformChildrenVoid(IntrinsicLowering(context))
+      baker.addGeneratedFunctions(file)
     }
   }
 }

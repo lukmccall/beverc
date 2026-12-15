@@ -14,7 +14,8 @@ internal fun fail(element: IrElement, message: String): Nothing = throw ReadExce
 internal fun <T : Any> IrPluginContext.readOrReport(file: IrFile, read: () -> T): T? = try {
   read()
 } catch (e: ReadException) {
-  diagnosticReporter.at(e.element, file)
+  diagnosticReporter
+    .at(e.element, file)
     .report(BevercErrors.UNSUPPORTED_IN_TEMPLATE, e.message ?: "unknown construct")
   null
 }

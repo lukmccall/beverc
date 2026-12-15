@@ -24,7 +24,6 @@ import org.jetbrains.kotlin.ir.util.hasAnnotation
  */
 internal class TemplateReader(
   private val function: IrSimpleFunction,
-  /** [function] is a template lambda (`template { a: Int -> ... }`): it may capture values, see [capturedValues]. */
   private val isLambda: Boolean = false
 ) {
   private val types = TypeContext(typeParameters = function.typeParameters, "the template")
@@ -32,7 +31,11 @@ internal class TemplateReader(
   private val regularParameters = function.parameters.filter { it.kind == IrParameterKind.Regular }
 
   /** Values captured by a template lambda, and the splice parameters they became. */
-  private val captures = if (isLambda) Captures(regularParameters.map { it.name.asString() }) else null
+  private val captures = if (isLambda) {
+    Captures(regularParameters.map { it.name.asString() })
+  } else {
+    null
+  }
   val capturedValues: List<IrValueSymbol> get() = captures?.values.orEmpty()
 
   fun read(): FunctionTemplate {
