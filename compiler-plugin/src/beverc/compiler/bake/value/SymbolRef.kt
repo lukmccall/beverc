@@ -12,8 +12,8 @@ import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
 internal class SymbolRef(type: IrType, private val index: Int) : Value(type) {
   override fun emit(context: EmitContext): IrExpression {
     val o = SYNTHETIC_OFFSET
-    val builtIns = context.site.builtIns
-    val element = IrCallImpl(o, o, builtIns.anyNType, context.site.arrayGet, typeArgumentsCount = 0).apply {
+    val builtIns = context.environment.builtIns
+    val element = IrCallImpl(o, o, builtIns.anyNType, context.environment.arrayGet, typeArgumentsCount = 0).apply {
       arguments[0] = context.symbols()
       arguments[1] = IrConstImpl.int(o, o, builtIns.intType, index)
     }

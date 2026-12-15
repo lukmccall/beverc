@@ -1,6 +1,6 @@
 package beverc.compiler.bake.value
 
-import beverc.compiler.bake.BakeSite
+import beverc.compiler.bake.BakeEnvironment
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
@@ -15,13 +15,13 @@ import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
  * nested context.
  */
 internal class EmitContext private constructor(
-  val site: BakeSite,
+  val environment: BakeEnvironment,
   private val builder: Builder,
   private val symbols: IrValueDeclaration?,
 ) {
   /** The root context: the builder [builderName] of [file]. [symbols] is `null` when the model has none. */
-  constructor(site: BakeSite, file: IrFile, builderName: String, symbols: IrValueDeclaration?) :
-    this(site, Builder(file, builderName, takesSymbols = symbols != null), symbols)
+  constructor(environment: BakeEnvironment, file: IrFile, builderName: String, symbols: IrValueDeclaration?) :
+    this(environment, Builder(file, builderName, takesSymbols = symbols != null), symbols)
 
   /** Reads the `symbols` array. */
   fun symbols(): IrExpression {
@@ -32,10 +32,10 @@ internal class EmitContext private constructor(
   /** A call of a new helper function of the builder, which returns the [type] value that [body] emits. */
   fun helper(type: IrType, body: (EmitContext) -> IrExpression): IrExpression {
     val name = "${builder.name}$${builder.helpers++}"
-    val helper = site.function(builder.file, name, type, builder.takesSymbols) { _, parameter ->
-      emptyList<IrStatement>() to body(EmitContext(site, builder, parameter))
+    val helper = environment.function(builder.file, name, type, builder.takesSymbols) { _, parameter ->
+      emptyList<IrStatement>() to body(EmitContext(environment, builder, parameter))
     }
-    return site.call(helper.symbol, helper.returnType, SYNTHETIC_OFFSET, SYNTHETIC_OFFSET).apply {
+    return environment.call(helper.symbol, helper.returnType, SYNTHETIC_OFFSET, SYNTHETIC_OFFSET).apply {
       if (symbols != null) arguments[0] = symbols()
     }
   }

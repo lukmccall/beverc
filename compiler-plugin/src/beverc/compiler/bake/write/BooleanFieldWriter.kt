@@ -9,7 +9,7 @@ import org.jetbrains.kotlin.ir.types.isBoolean
 /** A `Boolean` field: a boolean constant. */
 internal data object BooleanFieldWriter : FieldWriter<Boolean>(Boolean::class.javaObjectType) {
   override fun write(value: Boolean, expected: IrType, context: FieldContext): Value {
-    val builtIns = context.site.builtIns
+    val builtIns = context.environment.builtIns
     context.check(expected.isBoolean(), value)
     return Leaf(builtIns.booleanType) { s, e -> IrConstImpl.boolean(s, e, builtIns.booleanType, value) }
   }

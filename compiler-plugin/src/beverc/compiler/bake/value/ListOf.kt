@@ -24,14 +24,16 @@ internal class ListOf(
 
   override fun emit(context: EmitContext): IrExpression {
     val o = SYNTHETIC_OFFSET
-    val site = context.site
+    val environment = context.environment
     if (elements.isEmpty()) {
-      return IrCallImpl(o, o, type, site.emptyList, typeArgumentsCount = 1).apply { typeArguments[0] = elementType }
+      return IrCallImpl(o, o, type, environment.emptyList, typeArgumentsCount = 1).apply {
+        typeArguments[0] = elementType
+      }
     }
-    return IrCallImpl(o, o, type, site.listOf, typeArgumentsCount = 1).apply {
+    return IrCallImpl(o, o, type, environment.listOf, typeArgumentsCount = 1).apply {
       typeArguments[0] = elementType
       arguments[0] = IrVarargImpl(
-        o, o, site.builtIns.arrayClass.typeWith(elementType), elementType,
+        o, o, environment.builtIns.arrayClass.typeWith(elementType), elementType,
         elements.map { it.emit(context) },
       )
     }

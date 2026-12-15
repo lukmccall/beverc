@@ -44,7 +44,7 @@ internal class Resolved(
 )
 
 /** Chooses among [candidates] the one [args] fit, as Kotlin would (an exact match wins over a subtype match). */
-internal fun MaterializeSite.resolve(description: String, candidates: List<IrFunction>, args: CallArguments): Resolved {
+internal fun MaterializeEnvironment.resolve(description: String, candidates: List<IrFunction>, args: CallArguments): Resolved {
   val applicable = candidates.mapNotNull { tryResolve(it, args) }
   val chosen = applicable.singleOrNull()
     ?: applicable.singleOrNull { it.exact }
@@ -92,7 +92,7 @@ internal fun build(resolved: Resolved): IrExpression {
   }
 }
 
-private fun MaterializeSite.tryResolve(target: IrFunction, args: CallArguments): Resolved? {
+private fun MaterializeEnvironment.tryResolve(target: IrFunction, args: CallArguments): Resolved? {
   val parameters = target.parameters
   if (parameters.any { it.kind == IrParameterKind.Context }) return null
   val dispatch = parameters.indexOfFirst { it.kind == IrParameterKind.DispatchReceiver }
@@ -188,7 +188,7 @@ private fun MaterializeSite.tryResolve(target: IrFunction, args: CallArguments):
  * `Box<T>` vs `Box<Int>` binds `T = Int`; a subtype argument is first viewed as the parameter's class
  * (`IntBox : Box<Int>`).
  */
-private fun MaterializeSite.unify(
+private fun MaterializeEnvironment.unify(
   parameter: IrType,
   argument: IrType,
   variables: Set<IrTypeParameterSymbol>,
@@ -210,7 +210,7 @@ private fun MaterializeSite.unify(
   }
 }
 
-private fun MaterializeSite.asSupertype(type: IrSimpleType, target: IrClassSymbol, depth: Int): IrSimpleType? {
+private fun MaterializeEnvironment.asSupertype(type: IrSimpleType, target: IrClassSymbol, depth: Int): IrSimpleType? {
   if (type.classifier == target) return type
   if (depth > 16) return null
   val irClass = type.classOrNull?.owner ?: return null

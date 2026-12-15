@@ -32,13 +32,13 @@ import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
  * loop, a lambda, an unrolled block) is materialized in a [nested] context: what it declares is not visible outside
  * of it.
  *
- * The context is self-contained: the [root] gets the [site] (the helpers that depend on neither the template nor a
- * scope), and the template materializer declares in it all it binds: the receiver, the parameters, the splices and
- * the return target.
+ * The context is self-contained: the [root] gets the [environment] (the helpers that depend on neither the template
+ * nor a scope), and the template materializer declares in it all it binds: the receiver, the parameters, the splices
+ * and the return target.
  */
 internal class MaterializeContext private constructor(
   private val outer: MaterializeContext?,
-  val site: MaterializeSite,
+  val environment: MaterializeEnvironment,
   /** The parent of the locals and lambdas created here. */
   val parent: IrDeclarationParent,
 ) {
@@ -51,7 +51,8 @@ internal class MaterializeContext private constructor(
   private val targetParameters = HashMap<TValueSymbol, Pair<Int, IrValueParameter>>()
 
   /** A context for a nested scope; [parent] changes inside a lambda. */
-  fun nested(parent: IrDeclarationParent = this.parent): MaterializeContext = MaterializeContext(this, site, parent)
+  fun nested(parent: IrDeclarationParent = this.parent): MaterializeContext =
+    MaterializeContext(this, environment, parent)
 
   // ------------------------------------------------------------------------------------------------ nodes
 
@@ -60,15 +61,15 @@ internal class MaterializeContext private constructor(
 
   fun expr(t: TExpr): IrExpression = materializerOf(t).materializeAny(t, this)
 
-  val builtIns get() = site.builtIns
+  val builtIns get() = environment.builtIns
 
-  fun type(t: TType): IrType = site.type(t)
+  fun type(t: TType): IrType = environment.type(t)
 
-  fun origin(name: String?): IrStatementOrigin? = site.origin(name)
+  fun origin(name: String?): IrStatementOrigin? = environment.origin(name)
 
-  fun tidy(statements: List<IrStatement>): List<IrStatement> = site.tidy(statements)
+  fun tidy(statements: List<IrStatement>): List<IrStatement> = environment.tidy(statements)
 
-  fun fail(message: String): Nothing = site.fail(message)
+  fun fail(message: String): Nothing = environment.fail(message)
 
   // ------------------------------------------------------------------------------------------------ values
 
@@ -147,7 +148,7 @@ internal class MaterializeContext private constructor(
 
   /** [transform] once per regular parameter of the target function, in a scope where [parameter] stands for it. */
   fun <T> forEachTargetParameter(parameter: TValueSymbol, transform: (MaterializeContext) -> T): List<T> =
-    site.regularParameters.mapIndexed { index, target ->
+    environment.regularParameters.mapIndexed { index, target ->
       transform(nested().also { it.targetParameters[parameter] = index to target })
     }
 
@@ -201,10 +202,10 @@ internal class MaterializeContext private constructor(
 
   companion object {
     /**
-     * The context of a template body materialized at [site]; locals and lambdas created in it get [parent]. The
+     * The context of a template body materialized at [environment]; locals and lambdas created in it get [parent]. The
      * template materializer declares in it the receiver, the parameters, the splices and the return target.
      */
-    fun root(site: MaterializeSite, parent: IrDeclarationParent): MaterializeContext =
-      MaterializeContext(null, site, parent)
+    fun root(environment: MaterializeEnvironment, parent: IrDeclarationParent): MaterializeContext =
+      MaterializeContext(null, environment, parent)
   }
 }

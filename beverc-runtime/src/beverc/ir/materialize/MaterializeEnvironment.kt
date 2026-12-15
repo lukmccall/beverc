@@ -64,7 +64,7 @@ import org.jetbrains.kotlin.name.Name
  *
  * [description] says what is materialized where, for the failure messages.
  */
-internal class MaterializeSite(
+internal class MaterializeEnvironment(
   val context: IrPluginContext,
   private val scopeFunction: IrFunction?,
   scopeParent: IrDeclarationParent,

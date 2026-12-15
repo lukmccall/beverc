@@ -30,7 +30,7 @@ import org.jetbrains.kotlin.name.Name
  * What the baker uses in the whole module: the model classes and the library functions as the plugin module sees them,
  * and the functions it generates for each file. A [ModelBaker] has one.
  */
-internal class BakeSite(context: IrPluginContext) {
+internal class BakeEnvironment(context: IrPluginContext) {
   private val finder = context.finderForBuiltins()
   private val factory = context.irFactory
   val builtIns = context.irBuiltIns

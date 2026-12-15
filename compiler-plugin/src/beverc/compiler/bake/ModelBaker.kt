@@ -36,7 +36,7 @@ import java.util.*
  * method.
  */
 internal class ModelBaker(context: IrPluginContext) {
-  private val site = BakeSite(context)
+  private val environment = BakeEnvironment(context)
 
   /** The function baking each model in each file: a model used twice in a file is built by one function. */
   private val builders = HashMap<IrFile, IdentityHashMap<ModelNode, IrSimpleFunction>>()
@@ -45,28 +45,28 @@ internal class ModelBaker(context: IrPluginContext) {
   fun bake(file: IrFile, model: ModelNode, startOffset: Int, endOffset: Int): IrCall {
     val builder = builders.getOrPut(file) { IdentityHashMap() }.getOrPut(model) {
       val name = "$BUILDER_PREFIX${builders.getValue(file).size}"
-      val writer = ValueWriter(site)
+      val writer = ValueWriter(environment)
       val value = model.write(writer)
       val symbols = writer.symbols
       // Creating the symbols costs the builder their values and the instructions storing them into the array.
       value.split(limit = MAX_NODES_PER_FUNCTION - symbols.sumOf { it.cost + 1 })
-      site.function(file, name, value.type, symbolsParameter = false) { function, _ ->
+      environment.function(file, name, value.type, symbolsParameter = false) { function, _ ->
         // Symbols never refer to symbols, so they are built without the array.
-        val withoutSymbols = EmitContext(site, file, name, symbols = null)
+        val withoutSymbols = EmitContext(environment, file, name, symbols = null)
         if (symbols.isEmpty()) return@function emptyList<IrStatement>() to value.emit(withoutSymbols)
         val array = buildVariable(
           function, SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, IrDeclarationOrigin.DEFINED, Name.identifier("symbols"),
-          site.symbolsType,
-        ).apply { initializer = site.arrayOf(symbols.map { it.emit(withoutSymbols) }) }
-        listOf(array) to value.emit(EmitContext(site, file, name, symbols = array))
+          environment.symbolsType,
+        ).apply { initializer = environment.arrayOf(symbols.map { it.emit(withoutSymbols) }) }
+        listOf(array) to value.emit(EmitContext(environment, file, name, symbols = array))
       }
     }
-    return site.call(builder.symbol, builder.returnType, startOffset, endOffset)
+    return environment.call(builder.symbol, builder.returnType, startOffset, endOffset)
   }
 
   /** Adds the functions generated for [file]. Call after transforming it: its declarations cannot change before. */
   fun addGeneratedFunctions(file: IrFile) {
-    site.addGeneratedFunctions(file)
+    environment.addGeneratedFunctions(file)
   }
 
   internal object Key : GeneratedDeclarationKey() {

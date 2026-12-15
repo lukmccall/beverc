@@ -1,6 +1,6 @@
 package beverc.compiler.bake.write
 
-import beverc.compiler.bake.BakeSite
+import beverc.compiler.bake.BakeEnvironment
 import beverc.compiler.bake.value.Construct
 import beverc.compiler.bake.value.Leaf
 import beverc.compiler.bake.value.SymbolRef
@@ -19,7 +19,7 @@ import java.util.*
  * [FieldWriter] writes each field. A [ModelSymbol] becomes a [SymbolRef]; its constructor call goes into [symbols],
  * once.
  */
-internal class ValueWriter(private val site: BakeSite) : ModelWriter<Value> {
+internal class ValueWriter(private val environment: BakeEnvironment) : ModelWriter<Value> {
   private val indexes = IdentityHashMap<ModelSymbol, Int>()
   val symbols = mutableListOf<Value>()
 
@@ -30,21 +30,21 @@ internal class ValueWriter(private val site: BakeSite) : ModelWriter<Value> {
   }
 
   private fun construct(node: ModelNode, fields: Array<out Any?>): Value {
-    val irClass = site.irClass(node.javaClass)
+    val irClass = environment.irClass(node.javaClass)
     val type = irClass.defaultType
     if (irClass.kind == ClassKind.OBJECT) {
-      if (fields.isNotEmpty()) site.mismatch("${irClass.name} is an object, but its node writes fields")
+      if (fields.isNotEmpty()) environment.mismatch("${irClass.name} is an object, but its node writes fields")
       return Leaf(type) { s, e -> IrGetObjectValueImpl(s, e, type, irClass.symbol) }
     }
-    val constructor = irClass.primaryConstructor ?: site.mismatch("${irClass.name} has no primary constructor")
+    val constructor = irClass.primaryConstructor ?: environment.mismatch("${irClass.name} has no primary constructor")
     val parameters = constructor.parameters
     if (parameters.size != fields.size) {
-      site.mismatch(
+      environment.mismatch(
         "the constructor of ${irClass.name} has ${parameters.size} parameters, its node writes ${fields.size}",
       )
     }
     val arguments = parameters.zip(fields).mapTo(ArrayList()) { (parameter, field) ->
-      FieldContext(site, this, irClass, parameter).field(field, parameter.type)
+      FieldContext(environment, this, irClass, parameter).field(field, parameter.type)
     }
     return Construct(type, constructor.symbol, arguments)
   }

@@ -55,7 +55,7 @@ internal data object DynamicMaterializer : ExprMaterializer<TExpr.Dynamic>(TExpr
 
     val result: IrExpression = when (node.op) {
       TDynamicOp.GET_MEMBER, TDynamicOp.SET_MEMBER -> {
-        val owner = site.receiverClass(receiver!!, name)
+        val owner = environment.receiverClass(receiver!!, name)
         val properties = owner.declarations.filterIsInstance<IrProperty>().filter { it.name.asString() == name }
         if (properties.isEmpty()) {
           fail("class ${owner.kotlinFqNameOrUnknown()} has no property '$name' (properties: ${owner.declarations.filterIsInstance<IrProperty>().map { it.name }})")
@@ -67,12 +67,12 @@ internal data object DynamicMaterializer : ExprMaterializer<TExpr.Dynamic>(TExpr
           ?.takeIf { it.hasAnnotation(JVM_FIELD) && extensionReceiver == null }
         if (jvmField != null) {
           val property = properties.single()
-          site.checkAccessible(property, owner, "property '$name'")
+          environment.checkAccessible(property, owner, "property '$name'")
           if (isSet) {
             // What the setter's parameter would check: a writable property, and a value of its type.
             if (!property.isVar) fail("property '$name' of ${owner.kotlinFqNameOrUnknown()} is not a `var`")
             val value = positional.single()
-            if (!site.isAssignable(value.type, jvmField.type)) {
+            if (!environment.isAssignable(value.type, jvmField.type)) {
               fail("property '$name' of ${owner.kotlinFqNameOrUnknown()} has type ${jvmField.type.render()}, but the template assigns ${value.type.render()}")
             }
             IrSetFieldImpl(O, O, jvmField.symbol, receiver, value, builtIns.unitType)
@@ -83,42 +83,45 @@ internal data object DynamicMaterializer : ExprMaterializer<TExpr.Dynamic>(TExpr
           val property = properties.first()
           val field = property.backingField
           if (isSet || field == null) fail("property '$name' of ${owner.kotlinFqNameOrUnknown()} is not ${if (isSet) "a `var`" else "readable"}")
-          site.checkAccessible(property, owner, "property '$name'")
+          environment.checkAccessible(property, owner, "property '$name'")
           IrGetFieldImpl(O, O, field.symbol, field.type, receiver)
         } else {
           // A setter's value is its (single) regular argument.
-          build(site.resolve("${owner.name}.$name", accessors, args(receiver, extensionReceiver)))
+          build(environment.resolve("${owner.name}.$name", accessors, args(receiver, extensionReceiver)))
         }
       }
       TDynamicOp.CALL_MEMBER -> {
-        val owner = site.receiverClass(receiver!!, name)
+        val owner = environment.receiverClass(receiver!!, name)
         val candidates = owner.declarations.filterIsInstance<IrSimpleFunction>().filter { it.name.asString() == name }
-        build(site.resolve("${owner.name}.$name", candidates, args(receiver, extensionReceiver)))
+        build(environment.resolve("${owner.name}.$name", candidates, args(receiver, extensionReceiver)))
       }
       TDynamicOp.CALL_FUNCTION -> {
-        val candidates = (staticCallableIds(name).flatMap { site.finder.findFunctions(it) }.map { it.owner } +
+        val candidates = (staticCallableIds(name).flatMap { environment.finder.findFunctions(it) }.map { it.owner } +
             irOnlyStatics(name)).distinct()
         // For top-level extensions, the template receiver is the extension receiver.
-        build(site.resolve(name, candidates, args(null, receiver)))
+        build(environment.resolve(name, candidates, args(null, receiver)))
       }
       TDynamicOp.GET_PROPERTY -> {
-        val getters = staticCallableIds(name).flatMap { site.finder.findProperties(it) }.mapNotNull { it.owner.getter }
-        build(site.resolve(name, getters, args(null, receiver)))
+        val getters = staticCallableIds(name)
+          .flatMap { environment.finder.findProperties(it) }
+          .mapNotNull { it.owner.getter }
+        build(environment.resolve(name, getters, args(null, receiver)))
       }
       TDynamicOp.NEW_INSTANCE -> {
-        val irClass = site.namedClass(name).owner
-        build(site.resolve(name, irClass.declarations.filterIsInstance<IrConstructor>(), args(null, null)))
+        val irClass = environment.namedClass(name).owner
+        build(environment.resolve(name, irClass.declarations.filterIsInstance<IrConstructor>(), args(null, null)))
       }
       TDynamicOp.GET_OBJECT -> {
-        val irClass = site.namedClass(name).owner
+        val irClass = environment.namedClass(name).owner
         if (irClass.kind != ClassKind.OBJECT) fail("'$name' is not an object")
         IrGetObjectValueImpl(O, O, irClass.defaultType, irClass.symbol)
       }
       TDynamicOp.IS_INSTANCE -> IrTypeOperatorCallImpl(
-        O, O, builtIns.booleanType, IrTypeOperator.INSTANCEOF, site.namedClass(name).starProjectedType, receiver!!,
+        O, O, builtIns.booleanType, IrTypeOperator.INSTANCEOF,
+        environment.namedClass(name).starProjectedType, receiver!!,
       )
       TDynamicOp.CAST -> {
-        val classType = site.namedClass(name).starProjectedType
+        val classType = environment.namedClass(name).starProjectedType
         IrTypeOperatorCallImpl(O, O, classType, IrTypeOperator.CAST, classType, receiver!!)
       }
       TDynamicOp.CALL_REF, TDynamicOp.REF_GET, TDynamicOp.REF_SET, TDynamicOp.LIST_SPREAD, TDynamicOp.LIST_RUN,
@@ -126,7 +129,7 @@ internal data object DynamicMaterializer : ExprMaterializer<TExpr.Dynamic>(TExpr
         -> error("handled before resolution")
     }
     // The template was type-checked against the type it expects (`getMember<Int>`): enforce it.
-    if (node.type !is TType.Dynamic && node.op != TDynamicOp.SET_MEMBER && !site.isAssignable(result.type, type(node.type))) {
+    if (node.type !is TType.Dynamic && node.op != TDynamicOp.SET_MEMBER && !environment.isAssignable(result.type, type(node.type))) {
       fail("'$name' has type ${result.type.render()}, but the template expects ${type(node.type).render()}")
     }
     return result
@@ -146,8 +149,8 @@ internal data object DynamicMaterializer : ExprMaterializer<TExpr.Dynamic>(TExpr
       positional = positional, named = named, explicitTypeArguments = explicitTypeArguments(node.arguments),
       expectedType = expected,
     )
-    val result = build(site.resolve(target.name.asString(), listOf(target), arguments))
-    if (node.type !is TType.Dynamic && !site.isAssignable(result.type, type(node.type))) {
+    val result = build(environment.resolve(target.name.asString(), listOf(target), arguments))
+    if (node.type !is TType.Dynamic && !environment.isAssignable(result.type, type(node.type))) {
       fail("'${target.name}' returns ${result.type.render()}, but the template expects ${type(node.type).render()}")
     }
     return result
@@ -195,7 +198,7 @@ internal data object DynamicMaterializer : ExprMaterializer<TExpr.Dynamic>(TExpr
     val symbol = type.classOrNull ?: fail("cannot take a class literal of ${type.render()}")
     val literalType = if (type.mentionsTypeParameter()) symbol.starProjectedType else type
     val reference = IrClassReferenceImpl(O, O, builtIns.kClassClass.typeWith(literalType), symbol, literalType)
-    val getter = site.finder.findProperties(CallableId(FqName("kotlin.jvm"), Name.identifier("java")))
+    val getter = environment.finder.findProperties(CallableId(FqName("kotlin.jvm"), Name.identifier("java")))
       .mapNotNull { it.owner.getter }
       .firstOrNull { getter -> getter.parameters.any { it.kind == IrParameterKind.ExtensionReceiver && it.type.classOrNull == builtIns.kClassClass } }
       ?: fail("kotlin.jvm.java is not available")
@@ -230,7 +233,7 @@ internal data object DynamicMaterializer : ExprMaterializer<TExpr.Dynamic>(TExpr
   private fun MaterializeContext.irOnlyStatics(fqName: String): List<IrSimpleFunction> {
     val container = fqName.substringBeforeLast('.', missingDelimiterValue = "").ifEmpty { return emptyList() }
     val callable = fqName.substringAfterLast('.')
-    val irClass = site.findNamedClass(container)?.owner ?: return emptyList()
+    val irClass = environment.findNamedClass(container)?.owner ?: return emptyList()
     return irClass.declarations.filterIsInstance<IrSimpleFunction>()
       .filter { it.name.asString() == callable && it.dispatchReceiverParameter == null }
   }

@@ -30,7 +30,8 @@ internal data object VariableMaterializer {
     val variableType =
       if (t.type is TType.Dynamic && !t.isVar && initializer != null) initializer.type else context.type(t.type)
     val variable = buildVariable(
-      context.parent, O, O, context.site.declarationOrigin(t.origin), Name.guessByFirstCharacter(t.name), variableType,
+      context.parent, O, O, context.environment.declarationOrigin(t.origin), Name.guessByFirstCharacter(t.name),
+      variableType,
       isVar = t.isVar,
     )
     variable.initializer = initializer
@@ -71,12 +72,12 @@ internal data object SetValueMaterializer : ExprMaterializer<TExpr.SetValue>(TEx
 
 internal data object GetObjectMaterializer : ExprMaterializer<TExpr.GetObject>(TExpr.GetObject::class.java) {
   override fun materialize(node: TExpr.GetObject, context: MaterializeContext): IrExpression =
-    IrGetObjectValueImpl(O, O, context.type(node.type), context.site.classSymbol(node.classId))
+    IrGetObjectValueImpl(O, O, context.type(node.type), context.environment.classSymbol(node.classId))
 }
 
 internal data object GetEnumEntryMaterializer : ExprMaterializer<TExpr.GetEnumEntry>(TExpr.GetEnumEntry::class.java) {
   override fun materialize(node: TExpr.GetEnumEntry, context: MaterializeContext): IrExpression {
-    val entry = context.site.classSymbol(node.classId).owner.declarations.filterIsInstance<IrEnumEntry>()
+    val entry = context.environment.classSymbol(node.classId).owner.declarations.filterIsInstance<IrEnumEntry>()
       .firstOrNull { it.name.asString() == node.entryName }
       ?: context.fail("enum entry ${node.classId}.${node.entryName} not found")
     return IrGetEnumValueImpl(O, O, context.type(node.type), entry.symbol)
@@ -86,7 +87,7 @@ internal data object GetEnumEntryMaterializer : ExprMaterializer<TExpr.GetEnumEn
 /** A field by name; a property's name stands for its backing field. */
 internal data object GetFieldMaterializer : ExprMaterializer<TExpr.GetField>(TExpr.GetField::class.java) {
   override fun materialize(node: TExpr.GetField, context: MaterializeContext): IrExpression {
-    val declarations = context.site.classSymbol(node.classId).owner.declarations
+    val declarations = context.environment.classSymbol(node.classId).owner.declarations
     val field = declarations.filterIsInstance<IrField>().firstOrNull { it.name.asString() == node.fieldName }
       ?: declarations.filterIsInstance<IrProperty>().firstOrNull { it.name.asString() == node.fieldName }?.backingField
       ?: context.fail("field ${node.classId}.${node.fieldName} not found")
@@ -123,7 +124,7 @@ internal data object TypeOperatorMaterializer : ExprMaterializer<TExpr.TypeOpera
     val operator = IrTypeOperator.valueOf(node.operator)
     val operand = context.type(node.typeOperand)
     val argument = context.expr(node.argument)
-    return if (operator in UPCASTABLE_OPERATORS && context.site.isStaticUpcast(argument.type, operand)) argument
+    return if (operator in UPCASTABLE_OPERATORS && context.environment.isStaticUpcast(argument.type, operand)) argument
     else IrTypeOperatorCallImpl(O, O, context.type(node.type), operator, operand, argument)
   }
 }

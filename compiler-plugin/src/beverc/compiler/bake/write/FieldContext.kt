@@ -1,6 +1,6 @@
 package beverc.compiler.bake.write
 
-import beverc.compiler.bake.BakeSite
+import beverc.compiler.bake.BakeEnvironment
 import beverc.compiler.bake.value.Value
 import beverc.compiler.bake.write.FieldWriter.Companion.writeField
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -14,7 +14,7 @@ import org.jetbrains.kotlin.ir.util.isSubclassOf
  * the [writer] of the nodes the field holds. The elements of a list field are written in the same context.
  */
 internal class FieldContext(
-  val site: BakeSite,
+  val environment: BakeEnvironment,
   val writer: ValueWriter,
   private val owner: IrClass,
   private val parameter: IrValueParameter,
@@ -27,7 +27,7 @@ internal class FieldContext(
   /** Fails when [value] does not [fit][fits] the parameter. */
   fun check(fits: Boolean, value: Any?) {
     if (!fits) {
-      site.mismatch("$where cannot take ${value?.javaClass?.name ?: "null"}")
+      environment.mismatch("$where cannot take ${value?.javaClass?.name ?: "null"}")
     }
   }
 
@@ -38,7 +38,7 @@ internal class FieldContext(
     return actualClass.isSubclassOf(expectedClass)
   }
 
-  fun mismatch(message: String): Nothing = site.mismatch("$where: $message")
+  fun mismatch(message: String): Nothing = environment.mismatch("$where: $message")
 
   private val where: String
     get() = "${owner.name}(${parameter.name})"

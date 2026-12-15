@@ -146,7 +146,7 @@ internal data object TryMaterializer : ExprMaterializer<TExpr.Try>(TExpr.Try::cl
  */
 internal data object LambdaMaterializer : ExprMaterializer<TExpr.Lambda>(TExpr.Lambda::class.java) {
   override fun materialize(node: TExpr.Lambda, context: MaterializeContext): IrExpression {
-    val lambda = context.site.factory.buildFun {
+    val lambda = context.environment.factory.buildFun {
       startOffset = O
       endOffset = O
       origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
@@ -170,7 +170,7 @@ internal data object LambdaMaterializer : ExprMaterializer<TExpr.Lambda>(TExpr.L
       scope.declare(p.symbol, parameter)
     }
     scope.declareReturnTarget(node.target, lambda.symbol)
-    lambda.body = context.site.factory.createBlockBody(O, O, context.tidy(node.body.map(scope::statement)))
+    lambda.body = context.environment.factory.createBlockBody(O, O, context.tidy(node.body.map(scope::statement)))
     return IrFunctionExpressionImpl(
       O, O, context.type(node.type), lambda, context.origin(node.origin) ?: IrStatementOrigin.LAMBDA,
     )

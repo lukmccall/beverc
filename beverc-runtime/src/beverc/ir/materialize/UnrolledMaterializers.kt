@@ -28,24 +28,24 @@ private const val O = SYNTHETIC_OFFSET
 internal data object ForEachPropertyMaterializer :
   ExprMaterializer<TExpr.ForEachProperty>(TExpr.ForEachProperty::class.java) {
   override fun materialize(node: TExpr.ForEachProperty, context: MaterializeContext): IrExpression {
-    val site = context.site
+    val environment = context.environment
     val builtIns = context.builtIns
     val receiver = context.expr(node.receiver)
     val receiverVariable = buildVariable(
       context.parent, O, O, IrDeclarationOrigin.IR_TEMPORARY_VARIABLE, Name.identifier("tmp_forEachProperty"),
       receiver.type,
     ).apply { initializer = receiver }
-    val owner = site.receiverClass(receiver, "forEachProperty")
+    val owner = environment.receiverClass(receiver, "forEachProperty")
     val properties = owner.declarations.filterIsInstance<IrProperty>().filter { property ->
       val getter = property.getter
       getter != null && getter.parameters.none { it.kind == IrParameterKind.ExtensionReceiver } &&
-        site.isAccessible(property, owner)
+        environment.isAccessible(property, owner)
     }
     val statements = mutableListOf<IrStatement>(receiverVariable)
     for (property in properties) {
       val getter = property.getter!!
       val read = build(
-        site.resolve(
+        environment.resolve(
           "${owner.name}.${property.name}", listOf(getter),
           CallArguments(IrGetValueImpl(O, O, receiverVariable.symbol), null, emptyList(), emptyList(), emptyList(), null),
         )
@@ -101,7 +101,7 @@ internal data object ParameterInfoMaterializer :
         O, O, builtIns.booleanType, parameter.hasAnnotation(FqName(context.constantString(node.argument!!))),
       )
       TParameterInfo.IS_SUBTYPE_OF -> {
-        val expected = context.site.namedClass(context.constantString(node.argument!!))
+        val expected = context.environment.namedClass(context.constantString(node.argument!!))
         val actual = parameter.type.classOrNull
         IrConstImpl.boolean(O, O, builtIns.booleanType, actual == expected || parameter.type.isSubtypeOfClass(expected))
       }
@@ -113,10 +113,10 @@ internal data object ParameterInfoMaterializer :
 internal data object TargetInfoMaterializer : ExprMaterializer<TExpr.TargetInfo>(TExpr.TargetInfo::class.java) {
   override fun materialize(node: TExpr.TargetInfo, context: MaterializeContext): IrExpression {
     val builtIns = context.builtIns
-    val function = context.site.function
+    val function = context.environment.function
     return when (node.op) {
       TTargetInfo.NAME -> IrConstImpl.string(O, O, builtIns.stringType, function.name.asString())
-      TTargetInfo.PARAMETER_COUNT -> IrConstImpl.int(O, O, builtIns.intType, context.site.regularParameters.size)
+      TTargetInfo.PARAMETER_COUNT -> IrConstImpl.int(O, O, builtIns.intType, context.environment.regularParameters.size)
       TTargetInfo.HAS_ANNOTATION -> IrConstImpl.boolean(
         O, O, builtIns.booleanType, function.hasAnnotation(FqName(context.constantString(node.argument!!))),
       )

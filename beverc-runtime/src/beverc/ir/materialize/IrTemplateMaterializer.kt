@@ -42,7 +42,7 @@ import org.jetbrains.kotlin.name.Name
  * [scopeFunction] is the function whose parameters, type parameters and receiver the template sees (null in a
  * field initializer); [scopeParent] is the parent of locals and lambdas the template creates.
  *
- * The materializer binds the template to the declaration it is applied to ([MaterializeSite]). The body is
+ * The materializer binds the template to the declaration it is applied to ([MaterializeEnvironment]). The body is
  * materialized in a root [MaterializeContext] that the materializer seeds with all it binds: the receiver, the
  * parameters, the splices and the return target. Each node of the body becomes IR through an [ExprMaterializer]
  * ([ExprMaterializer.materializerOf] maps them all).
@@ -54,18 +54,18 @@ internal class IrTemplateMaterializer(
   scopeParent: IrDeclarationParent = scopeFunction ?: error("a template needs a function or a declaration parent as scope"),
 ) {
   private val template = instance.template
-  private val site = MaterializeSite(
+  private val environment = MaterializeEnvironment(
     context, scopeFunction, scopeParent,
     "${if (template.isLambda) "template lambda" else "template '${template.name}'"} to '${instance.name}'",
   )
-  private val builtIns = site.builtIns
-  private val factory = site.factory
-  private val function get() = site.function
-  private val ownerClass = site.ownerClass
-  private val regularParameters = site.regularParameters
-  private fun fail(message: String): Nothing = site.fail(message)
-  private fun type(t: TType): IrType = site.type(t)
-  private fun tidy(statements: List<IrStatement>): List<IrStatement> = site.tidy(statements)
+  private val builtIns = environment.builtIns
+  private val factory = environment.factory
+  private val function get() = environment.function
+  private val ownerClass = environment.ownerClass
+  private val regularParameters = environment.regularParameters
+  private fun fail(message: String): Nothing = environment.fail(message)
+  private fun type(t: TType): IrType = environment.type(t)
+  private fun tidy(statements: List<IrStatement>): List<IrStatement> = environment.tidy(statements)
 
   private val isMember: Boolean = scopeFunction?.dispatchReceiverParameter != null
 
@@ -103,7 +103,7 @@ internal class IrTemplateMaterializer(
    * The context of the body: a scope that binds the template's receiver and parameters to the ones of the scope
    * function, and its splice parameters to their bound values.
    */
-  private val root = MaterializeContext.root(site, scopeParent).also { root ->
+  private val root = MaterializeContext.root(environment, scopeParent).also { root ->
     receiverParameter?.let { root.declare(TValueRef.Receiver, it) }
     template.parameters.forEachIndexed { index, parameter ->
       if (parameter.isSplice) {
@@ -197,7 +197,7 @@ internal class IrTemplateMaterializer(
     }
     val receiverType = template.receiverType
     if (ownerClass != null && isMember && receiverType is TType.Class) {
-      val required = site.classSymbol(receiverType.classId)
+      val required = environment.classSymbol(receiverType.classId)
       if (!ownerClass.defaultType.isSubtypeOfClass(required)) {
         fail("is generated into ${ownerClass.name}, which is not a subtype of the template receiver ${receiverType.classId}")
       }
@@ -216,13 +216,13 @@ internal class IrTemplateMaterializer(
         if (ownerClass == null || target.type.classOrNull != ownerClass.symbol) {
           fail("lambda parameter '${parameter.name}: This' is bound to '${target.name}: ${target.type.render()}'; `This` must bind to the dispatch receiver")
         }
-      } else if (!site.isAssignable(target.type, type(parameter.type))) {
+      } else if (!environment.isAssignable(target.type, type(parameter.type))) {
         fail("lambda parameter '${parameter.name}: ${type(parameter.type).render()}' cannot be bound to '${target.name}: ${target.type.render()}'")
       }
     }
     val returnType = type(template.returnType)
     // A `Dynamic` result (e.g. of a by-name call) is checked where its precise type is known.
-    if (template.returnType !is TType.Dynamic && !site.isAssignable(returnType, function.returnType)) {
+    if (template.returnType !is TType.Dynamic && !environment.isAssignable(returnType, function.returnType)) {
       fail("the lambda returns ${returnType.render()}, but '${function.name}' returns ${function.returnType.render()}")
     }
   }

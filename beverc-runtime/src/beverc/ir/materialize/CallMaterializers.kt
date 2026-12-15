@@ -17,7 +17,7 @@ private const val O = SYNTHETIC_OFFSET
 internal data object CallMaterializer : ExprMaterializer<TExpr.Call>(TExpr.Call::class.java) {
   override fun materialize(node: TExpr.Call, context: MaterializeContext): IrExpression {
     val builtIns = context.builtIns
-    val symbol = context.site.callable(node.callee)
+    val symbol = context.environment.callable(node.callee)
     if (symbol == builtIns.booleanNotSymbol || symbol == builtIns.eqeqSymbol) {
       val arguments = node.arguments.map { it?.let(context::expr) }
       foldConstantCall(symbol, arguments, context)?.let { return it }
@@ -61,7 +61,7 @@ internal data object CallMaterializer : ExprMaterializer<TExpr.Call>(TExpr.Call:
 internal data object ConstructorCallMaterializer :
   ExprMaterializer<TExpr.ConstructorCall>(TExpr.ConstructorCall::class.java) {
   override fun materialize(node: TExpr.ConstructorCall, context: MaterializeContext): IrExpression {
-    val candidates = context.site.finder.findConstructors(ClassId.fromString(node.classId))
+    val candidates = context.environment.finder.findConstructors(ClassId.fromString(node.classId))
     val symbol = candidates.firstOrNull { IrSignatures.of(it.owner) == node.signature }
       ?: context.fail("cannot resolve constructor of ${node.classId} with signature ${node.signature}")
     return IrConstructorCallImpl(

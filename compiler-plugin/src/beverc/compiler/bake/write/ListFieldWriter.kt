@@ -11,7 +11,7 @@ import org.jetbrains.kotlin.ir.types.typeWith
 /** A `List` field: its elements, each written for the list's element type. */
 internal data object ListFieldWriter : FieldWriter<List<*>>(List::class.java) {
   override fun write(value: List<*>, expected: IrType, context: FieldContext): Value {
-    val builtIns = context.site.builtIns
+    val builtIns = context.environment.builtIns
     context.check(expected.classOrNull == builtIns.listClass, value)
     val elementType = (expected as IrSimpleType).arguments.single().typeOrNull ?: builtIns.anyNType
     val elements = value.mapTo(ArrayList()) { context.field(it, elementType) }
