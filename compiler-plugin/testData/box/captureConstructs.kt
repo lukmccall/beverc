@@ -1,6 +1,10 @@
-// Captures a template that uses many language constructs and checks the model survives an encode/decode round trip.
+// Captures a template that uses many language constructs; captureConstructs.generated.txt shows the model.
 import beverc.*
 import beverc.model.FunctionTemplate
+import beverc.model.ModelNode
+import beverc.model.ModelWriter
+import beverc.model.TAccessor
+import beverc.model.TCallee
 import beverc.model.TType
 
 @Template
@@ -53,19 +57,34 @@ fun box(): String {
   if (t.regularParameters[2].defaultValue == null) return "Fail: default value"
   if (t.typeParameters.single().bounds.size != 1) return "Fail: bounds"
 
-  val rendered = t.render()
+  // The dump leaves out callable signatures: check the references to the standard library here.
+  val callables = callables(t)
+  val buildString = callables.any {
+    it.packageFqName == "kotlin.text" && it.className == null && it.name == "buildString" && it.accessor == TAccessor.FUNCTION
+  }
+  if (!buildString) return "Fail: no buildString in $callables"
+  val sorted = callables.any {
+    it.packageFqName == "kotlin.collections" && it.name == "sorted" && it.signature == "1|ekotlin/collections/Iterable<#T>"
+  }
+  if (!sorted) return "Fail: no sorted in $callables"
+  return "OK"
+}
 
-  // Spot-check symbolic references to the standard library.
-  val expectedFragments = listOf(
-    "(callable \"kotlin.text\" _ \"buildString\" FUNCTION",
-    "(callable \"kotlin.collections\" _ \"sorted\" FUNCTION \"1|ekotlin/collections/Iterable<#T>\")",
-    "(builtin \"less\"",
-    "(lambda",
-    "(try",
-    "(loop",
-    "(typeOp \"INSTANCEOF\"",
-  )
-  val missing = expectedFragments.filter { it !in rendered } +
-    listOfNotNull("a do-while loop".takeUnless { Regex("""\(loop\s+\(label#\d+ [^)]*\)\s+true\s""").containsMatchIn(rendered) })
-  return if (missing.isEmpty()) "OK" else "Fail: missing $missing in\n$rendered"
+/** Every callable that [model] calls. */
+private fun callables(model: ModelNode): List<TCallee.Callable> {
+  val found = mutableListOf<TCallee.Callable>()
+  model.write(object : ModelWriter<Unit> {
+    override fun node(node: ModelNode, tag: String, vararg fields: Any?) {
+      if (node is TCallee.Callable) found += node
+      fields.forEach(::field)
+    }
+
+    private fun field(value: Any?) {
+      when (value) {
+        is ModelNode -> value.write(this)
+        is List<*> -> value.forEach(::field)
+      }
+    }
+  })
+  return found
 }

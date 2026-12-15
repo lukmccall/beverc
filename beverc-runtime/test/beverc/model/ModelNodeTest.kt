@@ -135,13 +135,33 @@ class ModelNodeTest {
     }
   }
 
+  /**
+   * What a node writes, as nested lists: `[tag, field, ...]`. A [ModelSymbol] gets a number in the order of first
+   * appearance, `value#1`, so equal structures also share the same symbols.
+   */
+  private class Structure : ModelWriter<Any> {
+    private val numbers = IdentityHashMap<ModelSymbol, Int>()
+
+    override fun node(node: ModelNode, tag: String, vararg fields: Any?): Any {
+      val head = if (node is ModelSymbol) "$tag#${numbers.getOrPut(node) { numbers.size + 1 }}" else tag
+      return listOf(head) + fields.map(::field)
+    }
+
+    private fun field(value: Any?): Any? = when (value) {
+      is ModelNode -> value.write(this)
+      is List<*> -> value.map(::field)
+      else -> value
+    }
+  }
+
+  private fun structure(node: ModelNode): Any = node.write(Structure())
+
   @Test
   fun `each node writes its constructor arguments in order`() {
-    // A render numbers the symbols by identity: an equal render also means the same symbols are shared.
     for (node in listOf(template(expressions), shape) + expressions) {
       val rebuilt = node.write(Rebuild()) as ModelNode
       assertEquals(node.javaClass, rebuilt.javaClass)
-      assertEquals(node.render(), rebuilt.render(), "rebuilt ${node.javaClass.simpleName}")
+      assertEquals(structure(node), structure(rebuilt), "rebuilt ${node.javaClass.simpleName}")
     }
   }
 
@@ -152,23 +172,10 @@ class ModelNodeTest {
     val node = TExpr.Loop(loop, isDoWhile = false, unit, TExpr.Break(loop), null)
     val rebuilt = node.write(Rebuild()) as TExpr.Loop
     assertSame(rebuilt.symbol, (rebuilt.body as TExpr.Break).loop)
-    assertEquals(
-      """(loop (label#1 "outer") false (object "kotlin/Unit" (class "kotlin/Unit" () false)) (break (label#1 "outer")) _)""",
-      node.render(compact = true),
-    )
-  }
-
-  @Test
-  fun `renders nodes as S-expressions, escaping strings`() {
-    val tricky = "quote \" backslash \\ newline \n tab \t unicode ✓ \u0001"
-    val const = TExpr.Const(TConstKind.STRING, tricky, string)
-    assertEquals(
-      """(const STRING "quote \" backslash \\ newline \n tab \t unicode ✓ \u0001" (class "kotlin/String" () false))""",
-      const.render(compact = true),
-    )
-    assertEquals("(get receiver)", TExpr.GetValue(TValueRef.Receiver).render())
-    val returnNull = TExpr.Return(TReturnTarget.Template, TExpr.Const(TConstKind.NULL, null, int))
-    assertEquals("""(return fun (const NULL _ (class "kotlin/Int" (*) true)))""", returnNull.render(compact = true))
+    val label = listOf("label#1", "outer")
+    val unitType = listOf("class", "kotlin/Unit", emptyList<Any>(), false)
+    val expected = listOf("loop", label, false, listOf("object", "kotlin/Unit", unitType), listOf("break", label), null)
+    assertEquals(expected, structure(node))
   }
 
   @Test
@@ -176,7 +183,7 @@ class ModelNodeTest {
     val t = template(emptyList())
     val bound = t.bindSplices(mapOf("label" to "Foo"))
     assertEquals(mapOf("label" to "Foo"), bound.boundSplices)
-    assertEquals(t.render(), bound.render())
+    assertEquals(structure(t), structure(bound))
   }
 
   @Test

@@ -26,7 +26,7 @@ fun box(): String {
   // A lambda without parameters or captures.
   val constant = template { 42 }
   if (constant.parameters.isNotEmpty() || constant.returnType != TType.Class("kotlin/Int", emptyList(), false)) {
-    return "Fail: constant\n" + constant.render()
+    return "Fail: constant ${constant.parameters} ${constant.returnType}"
   }
   return "OK"
 }

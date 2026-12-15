@@ -3,6 +3,8 @@ package beverc.example
 import beverc.compiler.handlers.KotlinLikeModelRenderer
 import beverc.model.ClassShape
 import beverc.model.ModelNode
+import beverc.model.ModelSymbol
+import beverc.model.ModelWriter
 import beverc.compiler.handlers.isUpdateTestData
 import org.jetbrains.kotlin.test.services.JUnit5Assertions.assertEqualsToFile
 import org.jetbrains.org.objectweb.asm.ClassReader
@@ -11,6 +13,7 @@ import org.jetbrains.org.objectweb.asm.tree.LineNumberNode
 import org.jetbrains.org.objectweb.asm.tree.MethodInsnNode
 import org.junit.jupiter.api.Test
 import java.io.File
+import java.util.IdentityHashMap
 import java.util.zip.ZipFile
 
 /**
@@ -29,7 +32,7 @@ class BevercCapturedModelsTest {
     val calls = classFiles(output).flatMap(::loweredIntrinsics).sortedWith(compareBy({ it.file }, { it.line }))
     check(calls.isNotEmpty()) { "No captured models found in $output" }
 
-    val firstSeenAt = HashMap<String, String>()
+    val firstSeenAt = HashMap<Any, String>()
     val dump = calls.groupBy { it.file }.entries.joinToString("\n") { (file, inFile) ->
       "// FILE: $file\n\n" + inFile.joinToString("\n") { call ->
         val location = "${call.file.substringAfterLast('/')}:${call.line}"
@@ -47,7 +50,26 @@ class BevercCapturedModelsTest {
 
   private class LoweredIntrinsic(val file: String, val line: Int, val kind: String, val model: Any) {
     /** Identifies the model: equal models are listed once. */
-    val encoded: String = (model as ModelNode).render(compact = true)
+    val encoded: Any = (model as ModelNode).write(Structure())
+  }
+
+  /**
+   * What a node writes, as nested lists: `[tag, field, ...]`. A [ModelSymbol] gets a number in the order of first
+   * appearance, `value#1`, so equal structures also share the same symbols.
+   */
+  private class Structure : ModelWriter<Any> {
+    private val numbers = IdentityHashMap<ModelSymbol, Int>()
+
+    override fun node(node: ModelNode, tag: String, vararg fields: Any?): Any {
+      val head = if (node is ModelSymbol) "$tag#${numbers.getOrPut(node) { numbers.size + 1 }}" else tag
+      return listOf(head) + fields.map(::field)
+    }
+
+    private fun field(value: Any?): Any? = when (value) {
+      is ModelNode -> value.write(this)
+      is List<*> -> value.map(::field)
+      else -> value
+    }
   }
 
   /**

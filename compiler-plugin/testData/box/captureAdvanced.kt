@@ -1,5 +1,9 @@
-// Extension members, named arguments, explicit mirror type arguments and property loops are captured.
+// Extension members, named arguments, explicit mirror type arguments and property loops are captured;
+// captureAdvanced.generated.txt shows them.
 import beverc.*
+import beverc.model.TType
+import beverc.model.TTypeArgument
+import beverc.model.TVariance
 
 @Mirror("com.example.Box")
 interface BoxMirror<T> {
@@ -24,21 +28,9 @@ fun Tagger.advanced(box: BoxMirror<Int>): String {
 }
 
 fun box(): String {
-  val compact = template(Tagger::advanced).render(compact = true)
-  val expected = listOf(
-    // omitted default -> remaining arguments passed by name
-    "(dynamic CALL_MEMBER (const STRING \"describe\" (class \"kotlin/String\" () false)) (get (value#1 \"box\")) _ () ((namedArg (const STRING \"suffix\"",
-    // all arguments given -> positional
-    "(dynamic CALL_MEMBER (const STRING \"describe\" (class \"kotlin/String\" () false)) (get (value#1 \"box\")) _ () ((const STRING \"a\"",
-    // mirror member extension: dispatch receiver + extension receiver
-    "(dynamic CALL_MEMBER (const STRING \"tag\" (class \"kotlin/String\" () false)) (get receiver) (const STRING \"x\"",
-    // explicit type argument of a generic mirror function
-    "(dynamic CALL_MEMBER (const STRING \"map\" (class \"kotlin/String\" () false)) (get (value#1 \"box\")) _ ((class \"kotlin/String\" () false))",
-    "(namedArg (const STRING \"prefix\"",
-    "(dynamic CALL_FUNCTION (const STRING \"com.example.shout\" (class \"kotlin/String\" () false)) (const STRING \"s\"",
-    "(dynamic CALL_MEMBER (const STRING \"tag\" (class \"kotlin/String\" () false)) (get receiver) (const STRING \"y\"",
-    "(forEachProperty (get receiver) ",
-  )
-  val missing = expected.filter { it !in compact }
-  return if (missing.isEmpty()) "OK" else "Fail: missing $missing in\n${template(Tagger::advanced).render()}"
+  val t = template(Tagger::advanced)
+  if (t.regularParameters.single().type != TType.Named("com.example.Box", listOf(INT), false)) return "Fail: param type"
+  return "OK"
 }
+
+private val INT = TTypeArgument.Projection(TVariance.INVARIANT, TType.Class("kotlin/Int", emptyList(), false))

@@ -11,22 +11,28 @@ import org.jetbrains.kotlin.ir.util.getAnnotation
 
 /** The name of the class a `@Mirror` stands for: `""` for an unnamed mirror, `null` when this is not a mirror. */
 internal fun IrClass.mirrorTarget(): String? {
-  val annotation = getAnnotation(BevercNames.MIRROR_ANNOTATION) ?: return null
+  val annotation = getAnnotation(BevercNames.MIRROR_ANNOTATION)
+    ?: return null
   return (annotation.arguments.getOrNull(0) as? IrConst)?.value as? String ?: ""
 }
 
 /** Whether this is a top-level function of the `beverc` package, that is of `beverc-runtime`. */
 internal val IrSimpleFunction.isBevercApi: Boolean
-  get() = when (val parent = parent) {
-    is IrPackageFragment -> parent.packageFqName == BevercNames.BEVERC_PACKAGE
-    // Library top-level functions may sit in a file facade class.
-    is IrClass -> parent.isFileFacade &&
-      (parent.parent as? IrPackageFragment)?.packageFqName == BevercNames.BEVERC_PACKAGE
-    else -> false
+  get() {
+    return when (val parent = parent) {
+      is IrPackageFragment -> parent.packageFqName == BevercNames.BEVERC_PACKAGE
+
+      // Library top-level functions may sit in a file facade class.
+      is IrClass -> parent.isFileFacade &&
+        (parent.parent as? IrPackageFragment)?.packageFqName == BevercNames.BEVERC_PACKAGE
+
+      else -> false
+    }
   }
 
 /** Whether this class is the JVM class of a file's top-level declarations: transparent in names. */
-internal val IrClass.isFileFacade: Boolean get() = origin in FILE_FACADE_ORIGINS
+internal val IrClass.isFileFacade: Boolean
+  get() = origin in FILE_FACADE_ORIGINS
 
 private val FILE_FACADE_ORIGINS = setOf(
   IrDeclarationOrigin.FILE_CLASS,
