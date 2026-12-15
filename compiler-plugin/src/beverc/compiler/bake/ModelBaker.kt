@@ -1,7 +1,6 @@
 package beverc.compiler.bake
 
 import beverc.compiler.BevercNames
-import beverc.internal.decodeModel
 import beverc.internal.encodeModel
 import beverc.model.ModelNode
 import org.jetbrains.kotlin.GeneratedDeclarationKey
@@ -106,7 +105,9 @@ internal class ModelBaker(context: IrPluginContext) {
    * before.
    */
   fun addGeneratedFunctions(file: IrFile) {
-    pending.remove(file)?.let { file.declarations += it }
+    pending
+      .remove(file)
+      ?.let { file.declarations += it }
   }
 
   /**
@@ -126,8 +127,8 @@ internal class ModelBaker(context: IrPluginContext) {
   private fun builder(file: IrFile, name: String, model: ModelNode): IrSimpleFunction {
     val type = modelClass(model.javaClass).defaultType
     val cache = factory.buildField {
-      startOffset = SYNTHETIC_OFFSET
-      endOffset = SYNTHETIC_OFFSET
+      startOffset = o
+      endOffset = o
       origin = ORIGIN
       this.name = Name.identifier("$name\$cache")
       this.type = type.makeNullable()
@@ -137,8 +138,8 @@ internal class ModelBaker(context: IrPluginContext) {
     cache.parent = file
 
     val function = factory.buildFun {
-      startOffset = SYNTHETIC_OFFSET
-      endOffset = SYNTHETIC_OFFSET
+      startOffset = o
+      endOffset = o
       origin = ORIGIN
       this.name = Name.identifier(name)
       visibility = DescriptorVisibilities.PRIVATE
@@ -146,37 +147,125 @@ internal class ModelBaker(context: IrPluginContext) {
     }
     function.parent = file
 
-    val o = SYNTHETIC_OFFSET
-    fun getCache() = IrGetFieldImpl(o, o, cache.symbol, cache.type)
-    val isEmpty = IrCallImpl(o, o, builtIns.booleanType, builtIns.eqeqSymbol, typeArgumentsCount = 0).apply {
+
+    fun getCache() = IrGetFieldImpl(
+      startOffset = o,
+      endOffset = o,
+      symbol = cache.symbol,
+      type = cache.type
+    )
+
+    val isEmpty = IrCallImpl(
+      startOffset = o,
+      endOffset = o,
+      type = builtIns.booleanType,
+      symbol = builtIns.eqeqSymbol,
+      typeArgumentsCount = 0
+    ).apply {
       arguments[0] = getCache()
-      arguments[1] = IrConstImpl.constNull(o, o, cache.type)
+      arguments[1] = IrConstImpl.constNull(
+        startOffset = o,
+        endOffset = o,
+        type = cache.type
+      )
     }
-    val fill = IrSetFieldImpl(o, o, cache.symbol, null, decode(model, type), builtIns.unitType)
-    val decodeOnce = IrWhenImpl(o, o, builtIns.unitType, IrStatementOrigin.IF).apply {
-      branches += IrBranchImpl(o, o, isEmpty, fill)
+
+    val fill = IrSetFieldImpl(
+      startOffset = o,
+      endOffset = o,
+      symbol = cache.symbol,
+      receiver = null,
+      value = decode(model, type),
+      type = builtIns.unitType
+    )
+
+    val decodeOnce = IrWhenImpl(
+      startOffset = o,
+      endOffset = o,
+      type = builtIns.unitType,
+      origin = IrStatementOrigin.IF
+    ).apply {
+      branches += IrBranchImpl(
+        startOffset = o,
+        endOffset = o,
+        condition = isEmpty,
+        result = fill
+      )
     }
-    val result = IrTypeOperatorCallImpl(o, o, type, IrTypeOperator.CAST, type, getCache())
-    val body = IrReturnImpl(o, o, builtIns.nothingType, function.symbol, result)
-    function.body = factory.createBlockBody(o, o, listOf(decodeOnce, body))
+
+    val result = IrTypeOperatorCallImpl(
+      startOffset = o,
+      endOffset = o,
+      type = type,
+      operator = IrTypeOperator.CAST,
+      typeOperand = type,
+      argument = getCache()
+    )
+
+    val body = IrReturnImpl(
+      startOffset = o,
+      endOffset = o,
+      type = builtIns.nothingType,
+      returnTargetSymbol = function.symbol,
+      value = result
+    )
+
+    function.body = factory.createBlockBody(
+      startOffset = o,
+      endOffset = o,
+      statements = listOf(decodeOnce, body)
+    )
+
     pending.getOrPut(file) { mutableListOf() } += listOf(cache, function)
     return function
   }
 
   /** `decodeModel(<chunks>) as <type>`: the encoded [model], as string constants. */
   private fun decode(model: ModelNode, type: IrType): IrExpression {
-    val o = SYNTHETIC_OFFSET
     val parameter = decodeModel.owner.parameters.single()
-    val chunks = encodeModel(model).map { IrConstImpl.string(o, o, builtIns.stringType, it) }
-    val call = IrCallImpl(o, o, decodeModel.owner.returnType, decodeModel, typeArgumentsCount = 0).apply {
-      arguments[0] = IrVarargImpl(o, o, parameter.type, parameter.varargElementType!!, chunks)
+    val chunks = encodeModel(model)
+      .map {
+        IrConstImpl.string(
+          startOffset = o,
+          endOffset = o,
+          type = builtIns.stringType,
+          value = it
+        )
+      }
+
+    val call = IrCallImpl(
+      startOffset = o,
+      endOffset = o,
+      type = decodeModel.owner.returnType,
+      symbol = decodeModel,
+      typeArgumentsCount = 0
+    ).apply {
+      arguments[0] = IrVarargImpl(
+        startOffset = o,
+        endOffset = o,
+        type = parameter.type,
+        varargElementType = parameter.varargElementType!!,
+        elements = chunks
+      )
     }
-    return IrTypeOperatorCallImpl(o, o, type, IrTypeOperator.CAST, type, call)
+
+    return IrTypeOperatorCallImpl(
+      startOffset = o,
+      endOffset = o,
+      type = type,
+      operator = IrTypeOperator.CAST,
+      typeOperand = type,
+      argument = call
+    )
   }
 
   /** The class of [javaClass] (a model class) as the plugin module sees it. */
   private fun modelClass(javaClass: Class<*>): IrClass {
-    val names = generateSequence(javaClass) { it.declaringClass }.map { it.simpleName }.toList().asReversed()
+    val names = generateSequence(javaClass) { it.declaringClass }
+      .map { it.simpleName }
+      .toList()
+      .asReversed()
+
     val classId = ClassId(
       packageFqName = FqName(javaClass.packageName),
       relativeClassName = FqName.fromSegments(names),
@@ -198,5 +287,7 @@ internal class ModelBaker(context: IrPluginContext) {
     const val BUILDER_PREFIX = "beverc\$model\$"
 
     private val ORIGIN = IrDeclarationOrigin.GeneratedByPlugin(Key)
+
+    private const val o = SYNTHETIC_OFFSET
   }
 }
