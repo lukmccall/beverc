@@ -9,5 +9,5 @@ internal class Leaf(
   type: IrType,
   private val build: (startOffset: Int, endOffset: Int) -> IrExpression,
 ) : Value(type) {
-  override fun emit(context: EmitContext): IrExpression = build(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET)
+  override fun toIr(context: IrContext): IrExpression = build(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET)
 }

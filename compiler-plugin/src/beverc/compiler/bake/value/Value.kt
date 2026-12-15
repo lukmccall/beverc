@@ -6,7 +6,7 @@ import org.jetbrains.kotlin.ir.types.IrType
 
 /**
  * A model value before it becomes IR: the expression that constructs it, of [type]. [split] moves large subtrees into
- * helper functions, then [emit] builds the IR.
+ * helper functions, then [toIr] builds the IR.
  */
 internal sealed class Value(val type: IrType) {
   /** The number of values the expression constructs. A split value costs one: the call of its helper. */
@@ -20,7 +20,7 @@ internal sealed class Value(val type: IrType) {
   protected open val overhead: Int get() = 1
 
   /** The expression that constructs the value, in [context]. */
-  abstract fun emit(context: EmitContext): IrExpression
+  abstract fun toIr(context: IrContext): IrExpression
 
   /**
    * Moves the largest subtrees (bottom up) into helper functions until each function constructs at most [limit]

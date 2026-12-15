@@ -18,12 +18,12 @@ internal class Construct(
     updateCost()
   }
 
-  override fun emit(context: EmitContext): IrExpression {
+  override fun toIr(context: IrContext): IrExpression {
     val o = SYNTHETIC_OFFSET
     return IrConstructorCallImpl(
       o, o, type, constructor, typeArgumentsCount = 0, constructorTypeArgumentsCount = 0,
     ).apply {
-      fields.forEachIndexed { i, field -> arguments[i] = field.emit(context) }
+      fields.forEachIndexed { i, field -> arguments[i] = field.toIr(context) }
     }
   }
 }

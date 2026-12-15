@@ -22,7 +22,7 @@ internal class ListOf(
     updateCost()
   }
 
-  override fun emit(context: EmitContext): IrExpression {
+  override fun toIr(context: IrContext): IrExpression {
     val o = SYNTHETIC_OFFSET
     val environment = context.environment
     if (elements.isEmpty()) {
@@ -34,7 +34,7 @@ internal class ListOf(
       typeArguments[0] = elementType
       arguments[0] = IrVarargImpl(
         o, o, environment.builtIns.arrayClass.typeWith(elementType), elementType,
-        elements.map { it.emit(context) },
+        elements.map { it.toIr(context) },
       )
     }
   }
