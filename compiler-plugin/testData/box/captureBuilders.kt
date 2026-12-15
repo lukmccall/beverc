@@ -1,5 +1,5 @@
-// Checks the functions that build the models: a large model is built by several functions, and code in classes calls
-// them through synthetic accessors.
+// Checks the functions that decode the models: a large model is decoded by one function, each model is decoded once,
+// and code in classes calls them through synthetic accessors.
 
 // FILE: holders.kt
 // No top-level declarations: the class of this file holds only the generated functions.
@@ -27,7 +27,7 @@ import beverc.*
 @Template
 fun greeting(name: String): String = "Hello, $name!"
 
-/** Large enough to be built by more than one function. */
+/** Large: as constructor calls, its model needed more than one function. */
 @Template
 fun big(x: Int): Int {
   var r = x
@@ -189,7 +189,9 @@ fun box(): String {
   val statements = big.body!!.statements.size
   if (statements != 152) return "Fail: $statements statements"
   val builders = Class.forName("MainKt").declaredMethods.count { it.name.startsWith("beverc\$model\$") }
-  if (builders < 2) return "Fail: the large model is built by $builders function(s)"
+  if (builders != 1) return "Fail: the large model is decoded by $builders functions"
+  // Both properties call the builder of the same model, which keeps the model it decoded: they hold the same object.
+  if (Holder().template !== Holder.shared) return "Fail: the model is decoded again"
   if (Holder().template.name != "greeting") return "Fail: Holder"
   if (Holder.shared.name != "greeting") return "Fail: Holder.shared"
   val lambda = Registry.lambda()

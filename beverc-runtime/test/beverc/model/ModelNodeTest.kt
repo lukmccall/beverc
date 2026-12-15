@@ -1,11 +1,16 @@
 package beverc.model
 
+import beverc.BevercInternalApi
+import beverc.internal.decodeModel
+import beverc.internal.encodeModel
 import java.util.IdentityHashMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
+@OptIn(BevercInternalApi::class)
 class ModelNodeTest {
   private val string = TType.Class("kotlin/String", emptyList(), isNullable = false)
   private val int = TType.Class("kotlin/Int", listOf(TTypeArgument.Star), isNullable = true)
@@ -176,6 +181,45 @@ class ModelNodeTest {
     val unitType = listOf("class", "kotlin/Unit", emptyList<Any>(), false)
     val expected = listOf("loop", label, false, listOf("object", "kotlin/Unit", unitType), listOf("break", label), null)
     assertEquals(expected, structure(node))
+  }
+
+  @Test
+  fun `each node decodes to what it encodes`() {
+    for (node in listOf(template(expressions), shape) + expressions) {
+      val decoded = decodeModel(*encodeModel(node).toTypedArray())
+      assertEquals(node.javaClass, decoded.javaClass)
+      assertEquals(structure(node), structure(decoded), "decoded ${node.javaClass.simpleName}")
+    }
+  }
+
+  @Test
+  fun `a decoded symbol is shared, not copied`() {
+    val loop = TLoopSymbol("outer")
+    val node = TExpr.Loop(loop, isDoWhile = false, TExpr.GetObject("kotlin/Unit", unit), TExpr.Break(loop), null)
+    val decoded = decodeModel(*encodeModel(node).toTypedArray()) as TExpr.Loop
+    assertSame(decoded.symbol, (decoded.body as TExpr.Break).loop)
+  }
+
+  @Test
+  fun `a large model is split into chunks that each fit a string constant`() {
+    // Every char from 0 to 0x2FF: the encoding has bytes of each value, some of which take two bytes in a class file.
+    val text = (0 until 200_000).map { (it % 0x300).toChar() }.joinToString("")
+    val const = TExpr.Const(TConstKind.STRING, text, string)
+    val chunks = encodeModel(const)
+    assertTrue(chunks.size > 1, "chunks: ${chunks.size}")
+    for (chunk in chunks) {
+      val size = chunk.sumOf { if (it in '\u0001'..'\u007f') 1 else if (it <= '\u07ff') 2 else 3 }
+      assertTrue(size <= 65535, "a chunk of $size bytes")
+    }
+    assertEquals(const, decodeModel(*chunks.toTypedArray()))
+  }
+
+  @Test
+  fun `a model of another format fails to decode`() {
+    val chunks = encodeModel(TExpr.GetValue(TValueRef.Receiver)).toMutableList()
+    chunks[0] = "\u00ff" + chunks[0].drop(1) // Version 254.
+    val error = assertFailsWith<IllegalStateException> { decodeModel(*chunks.toTypedArray()) }
+    assertTrue("format version 254" in error.message!!, error.message)
   }
 
   @Test

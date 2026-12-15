@@ -7,8 +7,8 @@ import beverc.model.FunctionTemplate
 
 /*
  * Targets of the beverc intrinsics after lowering by the beverc compiler plugin. `template(...)` and `shape(...)` become
- * calls of functions the plugin generates into the same file, which construct the captured model; only binding the
- * values a template lambda captured needs a function of the runtime.
+ * calls of functions the plugin generates into the same file, which decode the captured model ([decodeModel]); a
+ * template lambda also binds the values it captured ([bindLambdaTemplate]).
  */
 
 /**

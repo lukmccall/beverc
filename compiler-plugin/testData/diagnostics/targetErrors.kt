@@ -11,6 +11,6 @@ fun objectOfUnnamedMirror(): Int = <!UNSUPPORTED_IN_TEMPLATE!>mirror<Unnamed>()<
 
 @Template
 fun targetFunctionAsValue(): String {
-  <!UNSUPPORTED_IN_TEMPLATE!>val target = targetFunction<!>
+  val target = <!UNSUPPORTED_IN_TEMPLATE!>targetFunction<!>
   return target.name
 }

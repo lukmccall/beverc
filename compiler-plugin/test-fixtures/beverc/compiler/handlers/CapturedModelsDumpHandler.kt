@@ -23,9 +23,9 @@ import org.jetbrains.kotlin.test.utils.MultiModuleInfoDumper
 
 /**
  * Dumps what the beverc plugin generated into `*.generated.txt`: the models it lowered `template(...)` and `shape(...)`
- * to, one per call site. The stock `DUMP_IR` prints the whole test file, with each model as the constructor calls that
- * build it; here each model is read back from them (see [GeneratedModelReader]) and rendered as Kotlin-like source (see
- * [KotlinLikeModelRenderer]):
+ * to, one per call site. The stock `DUMP_IR` prints the whole test file, with each model as the encoded string constants
+ * that decode it; here each model is read back from them (see [GeneratedModelReader]) and rendered as Kotlin-like
+ * source (see [KotlinLikeModelRenderer]):
  *
  *     // box(): functionTemplate
  *     fun greeting(name: String): String {
@@ -67,7 +67,7 @@ private fun IrFile.loweredIntrinsics(): List<String> = buildList {
   val owners = ArrayDeque<IrDeclarationWithName>()
   acceptChildrenVoid(object : IrVisitorVoid() {
     override fun visitElement(element: IrElement) {
-      // The functions building the models are not where they are used.
+      // The functions decoding the models are not where they are used.
       if (element is IrFunction && GeneratedModelReader.isGenerated(element)) return
       // Lambdas and local variables are not owners: a call inside one is reported for the declaration around it.
       val owner = when (element) {
@@ -98,11 +98,11 @@ private fun IrCall.renderIfLowered(owner: IrDeclarationWithName?): String? {
   if (symbol.owner.kotlinFqName == GeneratedModelReader.BIND_LAMBDA) {
     // The values a template lambda captured, bound to its model.
     val captured = arguments[0]!!.dumpKotlinLike().trim()
-    val model = GeneratedModelReader.read(arguments[1]!!)!!
+    val model = GeneratedModelReader.read(arguments[1]!!)
     return "// $location: lambdaTemplate(captured = $captured)\n${KotlinLikeModelRenderer.renderModel(model)}\n"
   }
   if (!GeneratedModelReader.isBuilderCall(this)) return null
-  val model = GeneratedModelReader.read(this)!!
+  val model = GeneratedModelReader.read(this)
   val kind = if (model is ClassShape) "classShape" else "functionTemplate"
   return "// $location: $kind\n${KotlinLikeModelRenderer.renderModel(model)}\n"
 }

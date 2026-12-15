@@ -20,7 +20,7 @@ import java.util.zip.ZipFile
  * Dumps the models baked into this plugin into `testData/capturedModels.generated.txt`.
  *
  * The beverc compiler plugin replaced every `template(...)` and `shape(...)` in `src` with a call of a generated
- * `beverc$model$<n>()` function that constructs the model. This test finds those calls in the compiled classes and
+ * `beverc$model$<n>()` function that decodes the model. This test finds those calls in the compiled classes and
  * runs the functions, so the dump shows exactly what the plugin ships, as Kotlin-like source (see
  * [KotlinLikeModelRenderer]), one entry per call site in source order. The box tests check how the models behave;
  * this makes a change to one a readable diff.
@@ -122,7 +122,7 @@ class BevercCapturedModelsTest {
     const val INTRINSICS_CLASS = "beverc/internal/BevercIntrinsics"
     const val BIND_LAMBDA = "bindLambdaTemplate"
 
-    /** The generated functions: `beverc$model$<n>` builds a model, `beverc$model$<n>$<m>` a part of one. */
+    /** The generated functions: `beverc$model$<n>` decodes a model. */
     const val BUILDER_PREFIX = "beverc\$model\$"
 
     /** A call of a model's builder, directly or through a synthetic accessor. */

@@ -1,6 +1,6 @@
-// A template too large for one JVM method (64 KB of bytecode): the baker splits its model into helper functions,
-// `beverc$model$<n>$<m>`, which read the shared `symbols` array. captureLarge.generated.txt shows the model read back
-// from them.
+// A large template: as constructor calls, its model does not fit one JVM method (64 KB of bytecode). Baked in the
+// binary format, it is a few string constants in one small method. captureLarge.generated.txt shows the model read
+// back.
 import beverc.*
 
 @Template
@@ -316,11 +316,10 @@ fun box(): String {
   val t = template(::large)
   if (t.regularParameters.map { it.name } != listOf("seed")) return "Fail: params"
 
-  // The builder of the model, `beverc$model$<n>`, and its helpers, `beverc$model$<n>$<m>`, are functions of this file.
-  val prefix = "beverc\$model\$"
-  val helpers = Class.forName("CaptureLargeKt").declaredMethods
-    .count { it.name.startsWith(prefix) && '$' in it.name.removePrefix(prefix) }
-  return if (helpers > 0) "OK" else "Fail: the model is not split"
+  // One function of this file decodes the model: `beverc$model$0`.
+  val builders = Class.forName("CaptureLargeKt").declaredMethods.filter { it.name.startsWith("beverc\$model\$") }
+  val names = builders.map { it.name }
+  return if (names == listOf("beverc\$model\$0")) "OK" else "Fail: builders $names"
 }
 
 private const val EXPECTED = 1161337748
