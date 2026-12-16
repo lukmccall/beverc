@@ -3,10 +3,9 @@ package beverc.plugin.ir
 import beverc.ir.IrDeclarations
 import beverc.ir.IrTemplates
 import beverc.plugin.BevercPlugin
-import beverc.plugin.dsl.ClassSpec
-import beverc.plugin.dsl.ClassTarget
-import beverc.plugin.dsl.IrClassContext
-import beverc.plugin.dsl.MemberRule
+import beverc.plugin.dsl.context.IrClassContext
+import beverc.plugin.dsl.rule.MemberRule
+import beverc.plugin.dsl.spec.ClassSpec
 import beverc.plugin.isGeneratedWith
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
@@ -78,28 +77,27 @@ public class BevercIrGenerationExtension(private val plugin: BevercPlugin? = nul
 
   private fun IrClassContext.fillClasses(specs: List<ClassSpec>, topLevel: Map<ClassId, IrClass>) {
     for (spec in specs) {
-      val generated = when (val target = spec.target) {
-        is ClassTarget.Nested -> owner.declarations.asSequence().filterIsInstance<IrClass>()
-          .firstOrNull { it.name == target.name && it.isGeneratedWith(spec.key) }
-        ClassTarget.Companion -> companion
-        is ClassTarget.TopLevel -> topLevel[target.classId(classInfo)]
+      val generated = when (spec) {
+        is ClassSpec.Nested -> owner.declarations.asSequence().filterIsInstance<IrClass>()
+          .firstOrNull { it.name == spec.name && it.isGeneratedWith(spec.key) }
+        is ClassSpec.Companion -> companion
+        is ClassSpec.TopLevel -> topLevel[spec.classId(classInfo)]
       } ?: continue // FIR may have failed to resolve the class.
       fillMembers(generated, spec)
     }
   }
 
   private fun IrClassContext.fillMembers(generated: IrClass, spec: ClassSpec) {
-    val bodies = spec.bodies
     for (declaration in generated.declarations.toList()) {
       if (!declaration.isGeneratedWith(spec.key)) continue
       when (declaration) {
         is IrConstructor -> if (declaration.body == null) {
-          IrTemplates.constructorBody(declaration, bodies.constructor?.invoke(this), pluginContext)
+          IrTemplates.constructorBody(declaration, spec.constructorBody?.invoke(this), pluginContext)
         }
-        is IrProperty -> bodies.properties[declaration.name.asString()]?.let { template ->
+        is IrProperty -> spec.propertyInitializers[declaration.name.asString()]?.let { template ->
           IrDeclarations.initializeProperty(declaration, template(), pluginContext)
         }
-        is IrSimpleFunction -> bodies.functions[declaration.name.asString()]?.let { template ->
+        is IrSimpleFunction -> spec.functionBodies[declaration.name.asString()]?.let { template ->
           IrTemplates.replaceBody(declaration, template(), pluginContext)
         }
         else -> {}

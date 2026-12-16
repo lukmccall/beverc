@@ -12,15 +12,15 @@ import beverc.fir.createPropertiesFromShape
 import beverc.fir.createTopLevelClassFromShape
 import beverc.fir.createTopLevelFunctionFromTemplate
 import beverc.fir.memberNameSet
-import beverc.model.TClassKind
 import beverc.plugin.BevercPlugin
 import beverc.plugin.BevercRuntimeErrors
 import beverc.plugin.SiblingOrigin
-import beverc.plugin.dsl.ClassTarget
-import beverc.plugin.dsl.MemberContext
+import beverc.plugin.dsl.context.MemberContext
+import beverc.plugin.dsl.spec.ClassSpec
 import beverc.plugin.selection.ClassSelector
 import beverc.plugin.selection.FunctionSelector
 import beverc.plugin.siblingOrigin
+import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
@@ -87,12 +87,12 @@ public open class BevercDeclarationGenerator(
     context: NestedClassGenerationContext,
   ): Set<Name> =
     rules.classSpecsFor(classSymbol).mapNotNullTo(LinkedHashSet()) { spec ->
-      when (val target = spec.target) {
-        is ClassTarget.Nested -> target.name
-        ClassTarget.Companion -> SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT.takeIf {
+      when (spec) {
+        is ClassSpec.Nested -> spec.name
+        is ClassSpec.Companion -> SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT.takeIf {
           (classSymbol as? FirRegularClassSymbol)?.companionObjectSymbol == null
         }
-        is ClassTarget.TopLevel -> null
+        is ClassSpec.TopLevel -> null
       }
     }
 
@@ -103,12 +103,11 @@ public open class BevercDeclarationGenerator(
   ): FirClassLikeSymbol<*>? {
     val specs = rules.classSpecsFor(owner)
     val memberContext = MemberContext(session, owner)
-    val nested = ClassTarget.Nested(name)
-    specs.firstOrNull { it.target == nested }?.let { spec ->
+    specs.firstOrNull { it is ClassSpec.Nested && it.name == name }?.let { spec ->
       return createNestedClassFromShape(owner, name, spec.bind(memberContext), spec.key).symbol
     }
     if (name == SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT) {
-      val spec = specs.firstOrNull { it.target == ClassTarget.Companion } ?: return null
+      val spec = specs.firstOrNull { it is ClassSpec.Companion } ?: return null
       return createCompanionObjectFromShape(owner, spec.bind(memberContext), spec.key).symbol
     }
     return null
@@ -134,7 +133,7 @@ public open class BevercDeclarationGenerator(
     val owner = context.owner
     return rules.generatedClasses(owner).filter { it.declaresConstructors }.flatMap { generated ->
       // Objects delegate to `Any()`.
-      val isObject = generated.spec.target == ClassTarget.Companion || generated.spec.shape.kind == TClassKind.OBJECT
+      val isObject = owner.classKind == ClassKind.OBJECT
       createConstructorsFromShape(
         owner, generated.bound(), generated.spec.key, generateDelegatedNoArgConstructorCall = isObject,
       )

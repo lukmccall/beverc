@@ -1,9 +1,9 @@
 package beverc.plugin
 
 import beverc.plugin.dsl.BevercPluginBuilder
-import beverc.plugin.dsl.FunctionRule
-import beverc.plugin.dsl.MemberRule
-import beverc.plugin.dsl.TopLevelFunction
+import beverc.plugin.dsl.rule.FunctionRule
+import beverc.plugin.dsl.rule.MemberRule
+import beverc.plugin.dsl.spec.TopLevelFunctionSpec
 import beverc.plugin.fir.BevercFirExtensionRegistrar
 import beverc.plugin.ir.BevercIrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
@@ -38,13 +38,13 @@ public fun bevercPlugin(block: BevercPluginBuilder.() -> Unit): BevercPlugin =
 public class BevercPlugin internal constructor(
   internal val memberRules: List<MemberRule>,
   internal val functionRules: List<FunctionRule>,
-  topLevelFunctions: List<TopLevelFunction>,
+  topLevelFunctions: List<TopLevelFunctionSpec>,
 ) {
   internal val functionsById = topLevelFunctions.groupBy { it.callableId }
   internal val topLevelClassRules = memberRules.filter { it.topLevelClasses.isNotEmpty() }
   internal val topLevelPackages = buildSet {
     topLevelFunctions.mapTo(this) { it.packageFqName }
-    for (rule in topLevelClassRules) rule.topLevelClasses.mapTo(this) { (target, _) -> target.packageFqName }
+    for (rule in topLevelClassRules) rule.topLevelClasses.mapTo(this) { it.packageFqName }
   }
 
   internal val declarationRules = memberRules.filter { it.functions.isNotEmpty() || it.classes.isNotEmpty() }

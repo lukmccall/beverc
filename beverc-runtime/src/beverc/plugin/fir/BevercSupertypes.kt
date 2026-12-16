@@ -4,8 +4,8 @@ import beverc.fir.bind
 import beverc.fir.supertypesOf
 import beverc.plugin.BevercPlugin
 import beverc.plugin.BevercRuntimeErrors
-import beverc.plugin.dsl.MemberContext
-import beverc.plugin.dsl.SupertypeSpec
+import beverc.plugin.dsl.context.MemberContext
+import beverc.plugin.dsl.spec.SupertypeSpec
 import beverc.plugin.selection.findClassByName
 import org.jetbrains.kotlin.KtRealSourceElementKind
 import org.jetbrains.kotlin.descriptors.ClassKind

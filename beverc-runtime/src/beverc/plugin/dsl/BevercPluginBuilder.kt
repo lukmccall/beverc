@@ -1,14 +1,14 @@
 package beverc.plugin.dsl
 
 import beverc.model.FunctionTemplate
-import beverc.model.TemplateInstance
 import beverc.plugin.BevercPlugin
+import beverc.plugin.dsl.rule.FunctionRule
+import beverc.plugin.dsl.rule.MemberRule
+import beverc.plugin.dsl.spec.TopLevelFunctionSpec
 import beverc.plugin.selection.ClassInfo
 import beverc.plugin.selection.ClassSelector
 import beverc.plugin.selection.FunctionSelector
-import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.FqName
-import org.jetbrains.kotlin.name.Name
 
 @DslMarker
 public annotation class BevercDsl
@@ -17,11 +17,11 @@ public annotation class BevercDsl
 public class BevercPluginBuilder internal constructor() {
   private val memberRules = mutableListOf<MemberRule>()
   private val functionRules = mutableListOf<FunctionRule>()
-  private val topLevel = mutableListOf<TopLevelFunction>()
+  private val topLevelFunctions = mutableListOf<TopLevelFunctionSpec>()
 
   /**
-   * Generates / implements / redefines members of every class annotated with [annotationFqName] for which [where]
-   * holds (e.g. `where = { it.isClass && !it.isGeneric }`; it is checked in FIR and in IR alike).
+   * Selects classes annotated with [annotationFqName]. Both FIR and IR apply [where],
+   * for example `where = { it.isClass && !it.isGeneric }`.
    */
   public fun classesAnnotatedWith(
     annotationFqName: String,
@@ -31,35 +31,32 @@ public class BevercPluginBuilder internal constructor() {
     members(ClassSelector.Annotated(FqName(annotationFqName), where), block)
   }
 
-  /** Generates / implements / redefines members of the class [fqName] (e.g. `"com.example.X"`). */
+  /** Selects a class by its fully qualified name, such as `"com.example.X"`. */
   public fun classNamed(fqName: String, block: MembersBuilder.() -> Unit) {
     members(ClassSelector.Named(fqName), block)
   }
 
-  /**
-   * Generates / implements / redefines members of every source class for which [predicate] holds, e.g.
-   * `classesMatching({ it.hasProperty("id") }) { ... }`. See [ClassInfo] for what can be queried.
-   */
+  /** Selects source classes by their [ClassInfo], for example `classesMatching({ it.hasProperty("id") }) { ... }`. */
   public fun classesMatching(predicate: (ClassInfo) -> Boolean, block: MembersBuilder.() -> Unit) {
     members(ClassSelector.Matching(predicate), block)
   }
 
   private fun members(selector: ClassSelector, block: MembersBuilder.() -> Unit) {
-    memberRules += MembersBuilder().apply(block).build(selector)
+    memberRules += MembersBuilder(selector).apply(block).build()
   }
 
-  /** Redefines (replaces the body of) every function annotated with [annotationFqName]. */
+  /** Selects functions annotated with [annotationFqName]. */
   public fun functionsAnnotatedWith(annotationFqName: String, block: FunctionsBuilder.() -> Unit) {
     functions(FunctionSelector.Annotated(FqName(annotationFqName)), block)
   }
 
-  /** Redefines the function(s) with the fully qualified name [fqName]: `"com.example.compute"` or `"com.example.X.compute"`. */
+  /** Selects all overloads of a top-level or member function by its fully qualified name. */
   public fun functionsNamed(fqName: String, block: FunctionsBuilder.() -> Unit) {
     functions(FunctionSelector.Named(fqName), block)
   }
 
   private fun functions(selector: FunctionSelector, block: FunctionsBuilder.() -> Unit) {
-    functionRules += FunctionsBuilder().apply(block).build(selector)
+    functionRules += FunctionsBuilder(selector).apply(block).build()
   }
 
   /** Generates a top-level function into [packageFqName]. */
@@ -71,12 +68,15 @@ public class BevercPluginBuilder internal constructor() {
     containingFileName: String = "BevercGenerated",
   ) {
     template.requireFunctionName(name)
-    topLevel += TopLevelFunction(FqName(packageFqName), template.instantiate(name, splices), containingFileName)
+    val instance = template.instantiate(name, splices)
+    topLevelFunctions += TopLevelFunctionSpec(
+      packageFqName = FqName(packageFqName),
+      instance = instance,
+      fileName = containingFileName
+    )
   }
 
-  internal fun build() = BevercPlugin(memberRules.toList(), functionRules.toList(), topLevel.toList())
-}
-
-internal class TopLevelFunction(val packageFqName: FqName, val instance: TemplateInstance, val fileName: String) {
-  val callableId = CallableId(packageFqName, Name.identifier(instance.name))
+  internal fun build(): BevercPlugin {
+    return BevercPlugin(memberRules.toList(), functionRules.toList(), topLevelFunctions.toList())
+  }
 }

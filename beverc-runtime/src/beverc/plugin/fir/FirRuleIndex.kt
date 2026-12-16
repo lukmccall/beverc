@@ -1,12 +1,11 @@
 package beverc.plugin.fir
 
 import beverc.plugin.BevercPlugin
-import beverc.plugin.dsl.ClassSpec
-import beverc.plugin.dsl.ClassTarget
-import beverc.plugin.dsl.MemberFunction
-import beverc.plugin.dsl.MemberRule
-import beverc.plugin.dsl.SiblingContext
-import beverc.plugin.dsl.SiblingSpec
+import beverc.plugin.dsl.context.SiblingContext
+import beverc.plugin.dsl.rule.MemberRule
+import beverc.plugin.dsl.spec.ClassSpec
+import beverc.plugin.dsl.spec.MemberFunctionSpec
+import beverc.plugin.dsl.spec.SiblingSpec
 import beverc.plugin.selection.toClassInfo
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -58,7 +57,7 @@ internal class FirRuleIndex(private val session: FirSession, private val plugin:
     Members(plugin.declarationRules.filter { it.selector.matches(session, owner) })
   }
 
-  fun functionsFor(owner: FirClassSymbol<*>): Map<Name, List<MemberFunction>> = when (owner.classKind) {
+  fun functionsFor(owner: FirClassSymbol<*>): Map<Name, List<MemberFunctionSpec>> = when (owner.classKind) {
     ClassKind.CLASS, ClassKind.OBJECT -> membersOf(owner).functions
     else -> emptyMap()
   }
@@ -72,8 +71,8 @@ internal class FirRuleIndex(private val session: FirSession, private val plugin:
         for (owner in rule.selector.candidates(session)) {
           if (owner.isPluginGenerated || !rule.selector.matches(session, owner)) continue
           val info = owner.toClassInfo()
-          for ((target, spec) in rule.topLevelClasses) {
-            val id = target.classId(info)
+          for (spec in rule.topLevelClasses) {
+            val id = spec.classId(info)
             check(id !in this) { "beverc: top-level class $id is generated for two classes" }
             put(id, GeneratedClass(spec, owner))
           }
@@ -93,20 +92,20 @@ internal class FirRuleIndex(private val session: FirSession, private val plugin:
     val outerId = symbol.classId.outerClassId ?: return emptyList()
     val outer = session.symbolProvider.getClassLikeSymbolByClassId(outerId) as? FirClassSymbol<*> ?: return emptyList()
     val specs = classSpecsFor(outer)
-    val firstCompanion = specs.firstOrNull { it.target == ClassTarget.Companion }
+    val firstCompanion = specs.firstOrNull { it is ClassSpec.Companion }
     return specs.mapNotNull { spec ->
-      when (val target = spec.target) {
-        is ClassTarget.Nested -> {
-          if (symbol.name != target.name || !symbol.isGeneratedWith(spec.key)) return@mapNotNull null
+      when (spec) {
+        is ClassSpec.Nested -> {
+          if (symbol.name != spec.name || !symbol.isGeneratedWith(spec.key)) return@mapNotNull null
           GeneratedClass(spec, outer)
         }
-        ClassTarget.Companion -> {
+        is ClassSpec.Companion -> {
           if ((symbol as? FirRegularClassSymbol)?.isCompanion != true) return@mapNotNull null
           // Only the first spec creates a companion. Later specs add members to it.
           val created = spec === firstCompanion && symbol.isGeneratedWith(spec.key)
           GeneratedClass(spec, outer, declaresConstructors = created)
         }
-        is ClassTarget.TopLevel -> null
+        is ClassSpec.TopLevel -> null
       }
     }
   }

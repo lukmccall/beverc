@@ -19,6 +19,7 @@ dependencies {
   // so the compiler is provided by the environment.
   compileOnly(libs.kotlin.compiler)
 
+  testImplementation(libs.kotlin.compiler)
   testImplementation(libs.kotlin.test.junit5)
 }
 

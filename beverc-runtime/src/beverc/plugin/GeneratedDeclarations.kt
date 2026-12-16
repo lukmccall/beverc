@@ -1,7 +1,7 @@
 package beverc.plugin
 
 import beverc.model.TemplateInstance
-import beverc.plugin.dsl.SiblingSpec
+import beverc.plugin.dsl.spec.SiblingSpec
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration

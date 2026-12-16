@@ -4,8 +4,8 @@ import beverc.ir.BevercTemplateException
 import beverc.ir.IrTemplates
 import beverc.plugin.BevercPlugin
 import beverc.plugin.BevercTemplateKey
-import beverc.plugin.dsl.BodyContext
-import beverc.plugin.dsl.BodyReplacement
+import beverc.plugin.dsl.context.BodyContext
+import beverc.plugin.dsl.spec.BodyReplacementSpec
 import beverc.plugin.isGeneratedWith
 import beverc.plugin.siblingOrigin
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
@@ -54,7 +54,7 @@ internal class FunctionBodyGenerator(
     val origin = function.siblingOrigin ?: return
     val body = origin.spec.body ?: return
     if (!function.isGeneratedWith(origin.spec.key)) return
-    val template = BodyContext(function, pluginContext).body() ?: return
+    val template = body.template(BodyContext(function, pluginContext)) ?: return
     IrTemplates.replaceBody(function, template, pluginContext)
   }
 
@@ -62,13 +62,13 @@ internal class FunctionBodyGenerator(
     val replacements = plugin.replacementsFor(function)
     if (replacements.isEmpty()) return
     val context = BodyContext(function, pluginContext)
-    val template = replacements.firstNotNullOfOrNull { it(context) } ?: return
+    val template = replacements.firstNotNullOfOrNull { it.template(context) } ?: return
     IrTemplates.replaceBody(function, template, pluginContext)
   }
 }
 
 /** Function rules take precedence. Returning null lets the next matching rule supply the body. */
-private fun BevercPlugin.replacementsFor(function: IrSimpleFunction): List<BodyReplacement> = buildList {
+private fun BevercPlugin.replacementsFor(function: IrSimpleFunction): List<BodyReplacementSpec> = buildList {
   for (rule in functionRules) {
     if (rule.selector.matches(function)) addAll(rule.replacements)
   }

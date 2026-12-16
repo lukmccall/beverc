@@ -3,8 +3,15 @@ package beverc.plugin.dsl
 import beverc.model.ClassShape
 import beverc.model.FunctionTemplate
 import beverc.model.TClassKind
-import beverc.model.TemplateInstance
 import beverc.plugin.BevercShapeKey
+import beverc.plugin.dsl.context.BodyContext
+import beverc.plugin.dsl.context.IrClassContext
+import beverc.plugin.dsl.context.MemberContext
+import beverc.plugin.dsl.rule.MemberRule
+import beverc.plugin.dsl.spec.BodyReplacementSpec
+import beverc.plugin.dsl.spec.ClassSpec
+import beverc.plugin.dsl.spec.MemberFunctionSpec
+import beverc.plugin.dsl.spec.SupertypeSpec
 import beverc.plugin.selection.ClassInfo
 import beverc.plugin.selection.ClassSelector
 import org.jetbrains.kotlin.GeneratedDeclarationKey
@@ -14,16 +21,15 @@ import org.jetbrains.kotlin.name.Name
 import kotlin.reflect.KClass
 
 @BevercDsl
-public class MembersBuilder internal constructor() {
-  private val functions = mutableListOf<MemberFunction>()
-  private val replacements = mutableMapOf<String, MutableList<BodyReplacement>>()
+public class MembersBuilder internal constructor(private val selector: ClassSelector) {
+  private val functions = mutableListOf<MemberFunctionSpec>()
+  private val replacements = mutableMapOf<String, MutableList<BodyReplacementSpec>>()
   private val supertypes = mutableListOf<SupertypeSpec>()
   private val classes = mutableListOf<ClassSpec>()
   private val irBlocks = mutableListOf<IrClassContext.() -> Unit>()
 
   /**
-   * Generates [template] as a new member function named [name]. Splice values may depend on the owner class:
-   * [splices] is evaluated once per class during FIR generation.
+   * Generates [template] as a new member named [name]. FIR evaluates [splices] once per class.
    */
   public fun function(
     template: FunctionTemplate,
@@ -31,23 +37,22 @@ public class MembersBuilder internal constructor() {
     splices: MemberContext.() -> Map<String, Any?> = { emptyMap() },
   ) {
     template.requireFunctionName(name)
-    functions += MemberFunction(name, isOverride = false) { template.instantiate(name, splices()) }
+    functions += MemberFunctionSpec(name, isOverride = false) { template.instantiate(name, splices()) }
   }
 
-  /** Generates [template] (typically a lambda) as a new member function named [name]. */
+  /** Generates a member from a template lambda with an explicit [name]. */
   public fun function(name: String, template: FunctionTemplate) {
     function(name) { template }
   }
 
-  /** Generates a new member function named [name] from a template created per class (e.g. a lambda capturing values). */
+  /** Creates the template for [name] separately for each class. */
   public fun function(name: String, template: MemberContext.() -> FunctionTemplate) {
-    functions += MemberFunction(name, isOverride = false) { template().instantiate(name) }
+    functions += MemberFunctionSpec(name, isOverride = false) { template().instantiate(name) }
   }
 
   /**
-   * Implements (overrides) the member [name] inherited by the class: an abstract interface function, or an open
-   * one such as `toString`. The template signature must match the overridden function; with a lambda, a
-   * leading `self: This` parameter is the receiver: `implement("toString", template { self: This -> "..." })`.
+   * Overrides an inherited abstract or open function with a matching [template].
+   * A leading `This` parameter is the receiver, as in `implement("toString", template { self: This -> "..." })`.
    */
   public fun implement(name: String, template: FunctionTemplate) {
     implement(name) { template }
@@ -55,66 +60,57 @@ public class MembersBuilder internal constructor() {
 
   /** [implement] with a template created per class. */
   public fun implement(name: String, template: MemberContext.() -> FunctionTemplate) {
-    functions += MemberFunction(name, isOverride = true) { template().instantiate(name) }
+    functions += MemberFunctionSpec(name, isOverride = true) { template().instantiate(name) }
   }
 
   /**
-   * Redefines the existing, user-written member function(s) named [name]: their body is replaced by [template].
-   * `external` functions get a body (and stop being `external`).
+   * Replaces the bodies of all user-declared overloads of [name] with [template].
+   * This also turns `external` functions into regular functions.
    */
   public fun replaceBody(name: String, template: FunctionTemplate) {
     replaceBody(name) { template }
   }
 
-  /** [replaceBody] with a template chosen per function; return `null` to keep a function unchanged. */
+  /** Chooses a template per overload. Return `null` to let the next matching rule try. */
   public fun replaceBody(name: String, template: BodyContext.() -> FunctionTemplate?) {
-    replacements.getOrPut(name) { mutableListOf() } += template
+    replacements.getOrPut(name) { mutableListOf() } += BodyReplacementSpec(template)
   }
 
   /**
-   * Adds the supertypes of [shape] to the class (those it doesn't have already). [typeArguments] bind the shape's
-   * type parameters; [MemberContext.ownerType] is the class itself. Only interfaces can be added: a class among them
-   * is a compilation error reported on the selected class, as for the [String] overload.
+   * Adds the interfaces declared by [shape], binding its type parameters with [typeArguments].
+   * A superclass in the shape causes a compilation error on the selected class.
    */
   public fun supertypes(shape: ClassShape, typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() }) {
     supertypes += SupertypeSpec.Shaped(shape, typeArguments)
   }
 
   /**
-   * Adds the existing interface [fqName] as a supertype, without a wrapper shape. The class is resolved in the target
-   * compilation, so it can be one the plugin module cannot see; a [Mirror][beverc.Mirror]'s fully qualified name
-   * works too. [typeArguments] are its type arguments, one per type parameter, e.g.
+   * Adds an interface by name. FIR resolves [fqName] in the target compilation, so the plugin itself need not
+   * depend on the interface. Supply one argument per type parameter, for example
    * `supertypes("com.example.Describer") { listOf(ownerType) }`.
    *
-   * Nothing is added when the class already has the same supertype. These are compilation errors reported on the
-   * selected class: [fqName] cannot be resolved or is not an interface, the number of type arguments is wrong, or the
-   * class already has [fqName] (declared or added by another rule) with other type arguments. Use the [ClassShape]
-   * overload to add members or to bind type parameters of a shape at once.
+   * Identical supertypes are skipped. Unresolved names, non-interfaces, and missing, extra or conflicting
+   * type arguments cause a compilation error on the selected class.
    */
   public fun supertypes(fqName: String, typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() }) {
     supertypes += SupertypeSpec.Named(fqName, typeArguments)
   }
 
   /**
-   * [supertypes] for the class a named [Mirror][beverc.Mirror] stands for: `supertypes(RecordMirror::class)` with
-   * `@Mirror("com.example.Record") interface RecordMirror`. The beverc compiler plugin rewrites the call, while the
-   * plugin module compiles, into `supertypes("com.example.Record")`, so the name is written once and renames follow.
+   * Adds an interface through a named [Mirror][beverc.Mirror]. For `@Mirror("com.example.Record")`, the compiler
+   * plugin rewrites `supertypes(RecordMirror::class)` to `supertypes("com.example.Record")`.
    *
-   * [mirror] must be a class literal of a mirror with a name; an unnamed mirror stands for the class it is applied
-   * to and is rejected. Type arguments of the mirror are not used: pass them as [typeArguments]. Only direct calls
-   * are rewritten, so a callable reference to this overload is a compilation error.
+   * Call this overload directly with a class literal and supply [typeArguments] explicitly.
+   * Unnamed mirrors and callable references to this overload are rejected.
    */
   @Suppress("UNUSED_PARAMETER")
   public fun supertypes(mirror: KClass<*>, typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() }) {
-    throw IllegalStateException(
-      "supertypes(KClass) is a compiler intrinsic. Apply the beverc compiler plugin to the module that calls it."
-    )
+    error("supertypes(KClass) is a compiler intrinsic. Apply the beverc compiler plugin to the module that calls it.")
   }
 
   /**
-   * Generates the nested class [name] from [shape]: its kind, visibility, supertypes, constructors and members.
-   * [bodies] fills them in IR; [key] is the origin of every generated declaration. [typeArguments] bind the shape's
-   * type parameters, e.g. to [MemberContext.ownerStarProjectedType] (the class's own type parameters are not in scope).
+   * Generates a nested class from [shape] with [key] as its origin and [bodies] supplying the IR implementations.
+   * Use [MemberContext.ownerStarProjectedType] in [typeArguments] when the outer class is generic.
    */
   public fun nestedClass(
     name: String,
@@ -123,14 +119,16 @@ public class MembersBuilder internal constructor() {
     typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() },
     bodies: GeneratedClassBuilder.() -> Unit = {},
   ) {
-    val target = ClassTarget.Nested(Name.identifier(name))
-    require(classes.none { it.target == target }) { "Nested class '$name' is generated twice" }
-    classes += ClassSpec(target, shape, key, typeArguments, bodies)
+    val nestedName = Name.identifier(name)
+    require(classes.none { it is ClassSpec.Nested && it.name == nestedName }) {
+      "Nested class '$name' is generated twice"
+    }
+    val builder = GeneratedClassBuilder(shape, key, typeArguments).apply(bodies)
+    classes += ClassSpec.Nested(nestedName, builder)
   }
 
   /**
-   * Gives the class a companion with the members of [shape]. When the class has no companion, one is generated with
-   * the shape's supertypes and constructors; a companion the user wrote only gets the members.
+   * Adds [shape]'s members to the companion. If no companion exists, also generate its supertypes and constructors.
    */
   public fun companion(
     shape: ClassShape,
@@ -138,13 +136,16 @@ public class MembersBuilder internal constructor() {
     typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() },
     bodies: GeneratedClassBuilder.() -> Unit = {},
   ) {
-    require(shape.kind != TClassKind.INTERFACE) { "Shape '${shape.name}' is an interface and cannot describe a companion object" }
-    classes += ClassSpec(ClassTarget.Companion, shape, key, typeArguments, bodies)
+    require(shape.kind != TClassKind.INTERFACE) {
+      "Shape '${shape.name}' is an interface and cannot describe a companion object"
+    }
+    val builder = GeneratedClassBuilder(shape, key, typeArguments).apply(bodies)
+    classes += ClassSpec.Companion(builder)
   }
 
   /**
-   * Generates a top-level class into [packageFqName] for every selected class, named by [name] (which must give a
-   * distinct name per class).
+   * Generates one class per selected class in [packageFqName]. Each [name] must be unique.
+   * Use [BevercPluginBuilder.classesAnnotatedWith] or [BevercPluginBuilder.classNamed] to select the classes.
    */
   public fun topLevelClass(
     packageFqName: String,
@@ -154,19 +155,20 @@ public class MembersBuilder internal constructor() {
     typeArguments: MemberContext.() -> List<ConeKotlinType> = { emptyList() },
     bodies: GeneratedClassBuilder.() -> Unit = {},
   ) {
-    val target = ClassTarget.TopLevel(FqName(packageFqName), name)
-    classes += ClassSpec(target, shape, key, typeArguments, bodies)
+    require(selector !is ClassSelector.Matching) {
+      "topLevelClass needs classesAnnotatedWith or classNamed: " +
+        "FIR lists top-level classes before it can match classes by structure"
+    }
+    val builder = GeneratedClassBuilder(shape, key, typeArguments).apply(bodies)
+    classes += ClassSpec.TopLevel(FqName(packageFqName), name, builder)
   }
 
-  /**
-   * Runs [block] in IR for every selected class, after beverc filled the bodies of what it generated, e.g. to fill
-   * them with IR the plugin computes itself.
-   */
+  /** Runs [block] for each selected class after beverc has filled the generated bodies in IR. */
   public fun ir(block: IrClassContext.() -> Unit) {
     irBlocks += block
   }
 
-  internal fun build(selector: ClassSelector) = MemberRule(
+  internal fun build() = MemberRule(
     selector = selector,
     functions = functions.toList(),
     replacements = replacements.mapValues { it.value.toList() },
@@ -178,39 +180,4 @@ public class MembersBuilder internal constructor() {
 
 internal fun FunctionTemplate.requireFunctionName(name: String) {
   require(!isLambda || name != this.name) { "A name is required to generate a function from a template lambda" }
-}
-
-internal class MemberRule(
-  val selector: ClassSelector,
-  val functions: List<MemberFunction>,
-  val replacements: Map<String, List<BodyReplacement>>,
-  val supertypes: List<SupertypeSpec>,
-  val classes: List<ClassSpec>,
-  val irBlocks: List<IrClassContext.() -> Unit>,
-) {
-  val topLevelClasses = classes.mapNotNull { spec ->
-    val target = spec.target as? ClassTarget.TopLevel ?: return@mapNotNull null
-    target to spec
-  }
-
-  init {
-    require(selector !is ClassSelector.Matching || topLevelClasses.isEmpty()) {
-      "topLevelClass needs classesAnnotatedWith or classNamed: FIR lists top-level classes before it can match classes by structure"
-    }
-  }
-}
-
-internal class MemberFunction(
-  val name: String,
-  val isOverride: Boolean,
-  val instance: MemberContext.() -> TemplateInstance,
-)
-
-/** Supertypes added to every selected class: those of a shape, or an existing class named in the target compilation. */
-internal sealed class SupertypeSpec(val typeArguments: MemberContext.() -> List<ConeKotlinType>) {
-  class Shaped(val shape: ClassShape, typeArguments: MemberContext.() -> List<ConeKotlinType>) :
-    SupertypeSpec(typeArguments)
-
-  class Named(val fqName: String, typeArguments: MemberContext.() -> List<ConeKotlinType>) :
-    SupertypeSpec(typeArguments)
 }
