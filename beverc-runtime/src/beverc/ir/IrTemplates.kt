@@ -2,6 +2,8 @@ package beverc.ir
 
 import beverc.ir.materialize.MaterializeContext
 import beverc.ir.materialize.materializeBody
+import beverc.ir.materialize.materializeExpression
+import beverc.ir.materialize.materializeStatements
 import beverc.model.FunctionTemplate
 import beverc.model.TType
 import beverc.model.TVisibility
@@ -12,25 +14,73 @@ import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.declarations.createBlockBody
-import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
+import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrMemberAccessExpression
+import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.util.fileOrNull
-import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 
 /** Thrown when a template cannot be materialized in the target compilation. */
 public class BevercTemplateException(message: String) : IllegalStateException(message)
 
-/**
- * IR side of template materialization: fills the body (and default argument values) of a function whose
- * signature was previously generated from the same template in FIR.
- */
+/** Builds Kotlin IR expressions, statements and complete function bodies from Beverc templates. */
 public object IrTemplates {
+  /**
+   * Builds an expression in [scope]. A multi-statement template becomes a block ending in its result.
+   * If the result is a member access, [origin] can override its statement origin.
+   * Throws [BevercTemplateException] if the template cannot be applied.
+   */
+  public fun expression(
+    template: FunctionTemplate,
+    scope: IrDeclarationParent,
+    context: IrPluginContext,
+    origin: IrStatementOrigin? = null,
+  ): IrExpression {
+    val expression = fragmentContext(template, scope, context).materializeExpression()
+    if (origin != null && expression is IrMemberAccessExpression<*>) {
+      expression.origin = origin
+    }
+    return expression
+  }
+
+  /**
+   * Builds statements to insert into [scope]. Template parameters bind to the enclosing function's
+   * parameters. A trailing return yields its value without returning from that function.
+   * Throws [BevercTemplateException] if the template cannot be applied.
+   */
+  public fun statements(
+    template: FunctionTemplate,
+    scope: IrDeclarationParent,
+    context: IrPluginContext,
+  ): List<IrStatement> {
+    return fragmentContext(template, scope, context).materializeStatements()
+  }
+
+  private fun fragmentContext(
+    template: FunctionTemplate,
+    scope: IrDeclarationParent,
+    context: IrPluginContext,
+  ): MaterializeContext {
+    val name = (scope as? IrFunction)?.name?.asString() ?: "expression"
+    return MaterializeContext(context, scope, template.instantiate(name))
+  }
+
   /** Fills the body of [function], whose signature was generated in FIR from the same template. */
   public fun generateBody(function: IrSimpleFunction, instance: TemplateInstance, context: IrPluginContext) {
     MaterializeContext(context, function, instance).materializeBody()
   }
+
+  /** [generateBody] that reports failures like [replaceBody]. */
+  public fun generateBody(function: IrSimpleFunction, template: FunctionTemplate, context: IrPluginContext): Boolean =
+    reportingFailures(function, context) {
+      generateBody(
+        function,
+        template.instantiate(function.name.asString()),
+        context
+      )
+    }
 
   /**
    * Replaces the body of an existing (user-written) [function] with the template's body. The template's
@@ -81,32 +131,6 @@ public object IrTemplates {
     body = null,
     isLambda = true,
   )
-
-  /**
-   * Sets the body of [function] to [statements] built with [IrQuotes] in that function's scope (so they may declare
-   * locals the later ones use), and fixes the parents of declarations in them.
-   */
-  public fun setBody(function: IrFunction, statements: List<IrStatement>, context: IrPluginContext) {
-    function.body = context
-      .irFactory
-      .createBlockBody(
-        SYNTHETIC_OFFSET,
-        SYNTHETIC_OFFSET,
-        statements
-      )
-
-    function.patchDeclarationParents(function.parent)
-  }
-
-  /** [generateBody] that reports failures like [replaceBody]. */
-  public fun generateBody(function: IrSimpleFunction, template: FunctionTemplate, context: IrPluginContext): Boolean =
-    reportingFailures(function, context) {
-      generateBody(
-        function,
-        template.instantiate(function.name.asString()),
-        context
-      )
-    }
 
   internal fun reportingFailures(function: IrSimpleFunction, context: IrPluginContext, action: () -> Unit): Boolean {
     try {

@@ -8,7 +8,7 @@ package beverc
  * each part comes from a template, and templates insert other templates' results.
  *
  * Create the handles in the plugin with the factories in `beverc.ir` (`exprRef`, `exprListRef`, `typeRef`,
- * `fieldRef`) and apply templates with `beverc.ir.IrQuotes`. Everything here is a template-only intrinsic.
+ * `fieldRef`) and apply templates with `beverc.ir.IrTemplates`. Everything here is a template-only intrinsic.
  */
 
 /** An IR expression or value (parameter, variable) from the plugin. Each use inserts a copy of the expression. */

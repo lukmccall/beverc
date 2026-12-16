@@ -1,7 +1,6 @@
-// End-to-end: templates applied from the plugin's own IR code. IrDeclarations adds a field, a static field, a function
-// and an annotation and realizes an inherited fake override; IrQuotes builds a body from parts with splices (exprRef,
-// exprListRef, typeRef, fieldRef, functionRef); by-name calls write a @JvmField, pass `null` and explicit type
-// arguments.
+// The plugin uses Kotlin IR builders to add fields, a function, an annotation and an override.
+// IrTemplates supplies field initializers, complete bodies and statements that update a local in build().
+// Calls by name exercise @JvmField writes, null arguments and explicit type arguments.
 
 // FILE: api.kt
 package beverc.example

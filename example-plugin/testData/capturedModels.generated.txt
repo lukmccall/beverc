@@ -306,62 +306,45 @@ template { self: This, @Splice sibling: FunctionRef ->
 
 // FILE: beverc/example/Quoted.kt
 
-// Quoted.kt:62: lambdaTemplate
-template {
-  newInstance("beverc.example.Tag", "quoted")
-}
-
-// Quoted.kt:66: lambdaTemplate
+// Quoted.kt:87: lambdaTemplate
 template {
   "initial"
 }
 
-// Quoted.kt:70: lambdaTemplate
+// Quoted.kt:94: lambdaTemplate
 template {
   7
 }
 
-// Quoted.kt:76: lambdaTemplate
+// Quoted.kt:100: lambdaTemplate
+template { self: This, @Splice labelRef: FieldRef, @Splice counterRef: FieldRef ->
+  val before: String = self.fieldGet(labelRef)
+  self.fieldSet(labelRef, "changed")
+  fieldSet(counterRef, fieldGet(counterRef) + 1)
+  "${before}->${self.fieldGet(labelRef)} counter=${fieldGet(counterRef)}"
+}
+
+// Quoted.kt:118: lambdaTemplate
 template { n: Int ->
   n * 10
 }
 
-// Quoted.kt:80: lambdaTemplate
+// Quoted.kt:122: lambdaTemplate
+template { self: This, @Splice timesRef: FunctionRef ->
+  "times=${self.callRef(timesRef, 4)}"
+}
+
+// Quoted.kt:134: lambdaTemplate
 template {
   "realized"
 }
 
-// Quoted.kt:85: lambdaTemplate
-template {
-  "start"
+// Quoted.kt:154: lambdaTemplate
+template { @Splice logRef: ExprRef, @Splice suffix: String ->
+  refSet(logRef, refGet(logRef) + suffix)
 }
 
-// Quoted.kt:87: lambdaTemplate
-template {
-  1
-}
-
-// Quoted.kt:87: lambdaTemplate
-template {
-  2
-}
-
-// Quoted.kt:89: lambdaTemplate
-template { @Splice logRef: ExprRef ->
-  refSet(logRef, refGet(logRef) + " step1")
-}
-
-// Quoted.kt:90: lambdaTemplate
-template { @Splice logRef: ExprRef ->
-  refSet(logRef, refGet(logRef) + " step2")
-}
-
-// Quoted.kt:92: lambdaTemplate
-template {
-  "hi"
-}
-
-// Quoted.kt:94: lambdaTemplate
+// Quoted.kt:159: lambdaTemplate
 template { self: This, @Splice steps: ExprListRef, @Splice logRef: ExprRef, @Splice numbers: ExprListRef, @Splice greeting: ExprRef, @Splice string: TypeRef ->
   listRun(steps)
   refSet(logRef, refGet(logRef) + " sum=" + listOf<Int>(*listSpread(numbers)).sum())
@@ -371,25 +354,7 @@ template { self: This, @Splice steps: ExprListRef, @Splice logRef: ExprRef, @Spl
   refSet(logRef, refGet(logRef) + " " + self.callMember("echo", value.coerce(string)))
 }
 
-// Quoted.kt:102: lambdaTemplate
-template { @Splice logRef: ExprRef ->
-  refGet(logRef)
-}
-
-// Quoted.kt:108: lambdaTemplate
-template { self: This, @Splice labelRef: FieldRef, @Splice counterRef: FieldRef ->
-  val before: String = self.fieldGet(labelRef)
-  self.fieldSet(labelRef, "changed")
-  fieldSet(counterRef, fieldGet(counterRef) + 1)
-  "${before}->${self.fieldGet(labelRef)} counter=${fieldGet(counterRef)}"
-}
-
-// Quoted.kt:118: lambdaTemplate
-template { self: This, @Splice timesRef: FunctionRef ->
-  "times=${self.callRef(timesRef, 4)}"
-}
-
-// Quoted.kt:123: lambdaTemplate
+// Quoted.kt:174: lambdaTemplate
 template { self: This, @Splice string: TypeRef ->
   self.setMember("hits", 5)
   self.callMember("orDefault", null) + " " + self.callMember("typeName", typeArgs(string)) + " " + newInstance("test.Holder", typeArgs(string), "v").getMember("value")

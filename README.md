@@ -225,22 +225,28 @@ createTopLevelFunctionFromTemplate(FqName("my.generated"), template(String::shou
 
 ## Templates from your own IR code
 
+For a complete body, use `IrTemplates.replaceBody` on an existing function or `IrTemplates.generateBody` on a
+generated function. `IrTemplates.constructorBody` emits the superclass call and instance initializers before the
+template's statements.
+
+To mix templates with Kotlin's IR builders, pass the enclosing declaration as the scope.
+`IrTemplates.expression` produces one `IrExpression` and `IrTemplates.statements` produces a list of statements.
+This example rewrites `fun build(): String` to return `"start done"`.
+
 ```kotlin
-IrTemplates.replaceBody(function, template { -> ... }, pluginContext)
-IrTemplates.generateBody(function, instance, pluginContext)
-IrTemplates.constructorBody(constructor, template { -> ... }, pluginContext)   // super(), initializers, template
-
-private fun export(builder: ExprRef, jsName: String, args: ExprListRef, type: TypeRef, field: FieldRef) = template { ->
-    builder.get<ModuleBuilderMirror>().function(jsName, *args.spread<AnyTypeMirror>(), type = type.javaClass())
-    field.get<Any?>()
+ir {
+    val function = owner.functions.single { it.name.asString() == "build" }
+    function.body = DeclarationIrBuilder(pluginContext, function.symbol).irBlockBody {
+        val initial = IrTemplates.expression(template { -> "start" }, function, pluginContext)
+        val log = irTemporary(initial, nameHint = "log", isMutable = true)
+        val logRef = exprRef(log)
+        val append = template { -> logRef.set(logRef.get<String>() + " done") }
+        +IrTemplates.statements(append, function, pluginContext)
+        +irReturn(irGet(log))
+    }
 }
-
-val quotes = IrQuotes(pluginContext, scope)
-val builder = quotes.variable("builder", builderType, initializer = template { -> construct<ModuleBuilderMirror>() })
-val statements = quotes.statements(export(exprRef(builder), "f", exprListRef(argTypes), typeRef(irType), fieldRef(irField)))
-IrTemplates.setBody(function, listOf(builder) + statements + quotes.returning(template { -> "done" }), pluginContext)
-
-IrDeclarations.addField(owner, "cache", type, DescriptorVisibilities.PRIVATE, origin, isStatic = false,
-    initializer = template { -> mutableMapOf<String, Any?>() }, context = pluginContext)
-IrDeclarations.addAnnotation(declaration, template { -> construct<AnnotationMirror>() }, pluginContext)
 ```
+
+`exprRef(log)` lets the template read and write the local created by the IR builder.
+See [Quoted.kt](example-plugin/src/beverc/example/Quoted.kt) for examples using `exprListRef`, `typeRef`,
+`fieldRef` and `functionRef` with Kotlin's declaration builders.
