@@ -11,8 +11,9 @@ internal class BevercFirExtensionRegistrar(private val plugin: BevercPlugin) : F
     +{ session: FirSession -> BevercDeclarationGenerator(session, plugin) }
     if (plugin.supertypeRules.isNotEmpty()) {
       +{ session: FirSession -> BevercSupertypeGenerator(session, plugin) }
-      +{ session: FirSession -> BevercSupertypeChecker(session, plugin) }
+      +::BevercSupertypeChecker
     }
+
     registerDiagnosticContainers(BevercRuntimeErrors)
   }
 }

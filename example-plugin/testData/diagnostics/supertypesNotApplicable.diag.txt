@@ -7,3 +7,9 @@
 /main.kt:32:1: error: supertypes("beverc.example.Missing"): class beverc.example.Missing is not available in this compilation
 
 /main.kt:36:1: error: cannot add supertype Holder<Conflict>: the class already has Holder<String>
+
+/main.kt:47:1: error: cannot add supertype Holder<GeneratedConflict>: the class already has Holder<String>
+
+/main.kt:52:1: error: cannot add supertype Holder<String>: the class already has Holder<Int>
+
+/main.kt:52:1: error: cannot add supertype Holder<TwoConflicts>: the class already has Holder<Int>

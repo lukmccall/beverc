@@ -20,6 +20,7 @@ dependencies {
   // In a published plugin this would be shaded into the plugin jar.
   implementation(project(":beverc-runtime"))
 
+  testFixturesImplementation(project(":beverc-runtime"))
   // The dump handlers share checkGeneratedDump with the capture tests, and CapturedModelsTest renders this plugin's
   // captured models with their Kotlin-like renderer.
   testFixturesImplementation(testFixtures(project(":compiler-plugin")))

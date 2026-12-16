@@ -38,3 +38,15 @@ import beverc.example.Outer
 // The same supertype with the same arguments is not added twice and is not an error.
 @Labeled
 class Same : Holder<Same>, Outer.Comparer<Same>
+
+annotation class StringHolder
+
+// An earlier plugin added Holder<String>. Only the conflicting rule should report a problem.
+@StringHolder
+@Labeled
+<!SUPERTYPE_NOT_APPLICABLE!>class GeneratedConflict<!>
+
+// Each plugin requests a different type argument from the one already declared.
+@StringHolder
+@Labeled
+<!SUPERTYPE_NOT_APPLICABLE, SUPERTYPE_NOT_APPLICABLE!>class TwoConflicts<!> : Holder<Int>
