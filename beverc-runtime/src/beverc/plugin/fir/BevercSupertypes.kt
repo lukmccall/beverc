@@ -19,7 +19,6 @@ import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
-import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
 import org.jetbrains.kotlin.fir.plugin.createConeType
@@ -34,17 +33,14 @@ import org.jetbrains.kotlin.fir.types.renderReadable
 import org.jetbrains.kotlin.name.StandardClassIds
 
 /**
- * Adds the supertypes of [plugin]'s `supertypes(...)` rules. Registered by [BevercPlugin.registerExtensions] when
- * there are any; a plugin with its own `FirExtensionRegistrar` registers it there (or a subclass).
+ * Adds the supertypes requested by [plugin]. [BevercPlugin.registerExtensions] registers this generator
+ * when the plugin has supertype rules. Custom FIR registrars should register [BevercSelectorRegistrar]
+ * before this generator or its subclass.
  */
 public open class BevercSupertypeGenerator(
   session: FirSession,
   private val plugin: BevercPlugin,
 ) : FirSupertypeGenerationExtension(session) {
-  override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    registerSelectors(plugin)
-  }
-
   override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean {
     val owner = declaration.symbol as? FirClassSymbol<*> ?: return false
     return plugin.supertypeSpecsFor(session, owner).isNotEmpty()
