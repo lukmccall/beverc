@@ -19,8 +19,8 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
-internal fun MaterializeContext.callable(callee: TCallee): IrSimpleFunctionSymbol = symbols.callables.getOrPut(callee) {
-  findBySignature(callee)
+internal fun MaterializeContext.callable(callee: TCallee): IrSimpleFunctionSymbol {
+  return symbols.getOrPutCallable(callee) { findBySignature(callee) }
 }
 
 /** Resolve a call the compiler already selected when it read the template. */

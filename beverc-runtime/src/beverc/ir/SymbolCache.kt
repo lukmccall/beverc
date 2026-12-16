@@ -11,25 +11,59 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.util.fileOrNull
 
 /**
- * Symbols resolved in one module, shared by every template materialized in it: a plugin applies many small
- * templates (one per export, field, argument...), and each lookup should go through the finder only once.
- * Stored on the module's IR, so it lives exactly as long as the compilation does.
+ * All templates in a module share resolved symbols. The module owns the cache for the lifetime
+ * of the compilation. Resolvers run only on a cache miss.
  */
 internal class SymbolCache private constructor() {
-  /** Class id (`ClassId.asString()` format) -> class. */
-  val classes = HashMap<String, IrClassSymbol>()
+  private val classes = HashMap<String, IrClassSymbol>()
+  private val namedClasses = HashMap<String, IrClassSymbol?>()
+  private val callables = HashMap<TCallee, IrSimpleFunctionSymbol>()
 
-  /** Fully qualified name -> class, `null` when no class has that name. */
-  val namedClasses = HashMap<String, IrClassSymbol?>()
+  /** Class IDs use the `ClassId.asString()` format. */
+  fun getClass(classId: String): IrClassSymbol? = classes[classId]
 
-  val callables = HashMap<TCallee, IrSimpleFunctionSymbol>()
+  fun setClass(classId: String, symbol: IrClassSymbol) {
+    classes[classId] = symbol
+  }
+
+  inline fun getOrPutClass(classId: String, resolve: () -> IrClassSymbol): IrClassSymbol {
+    return getClass(classId) ?: resolve().also { setClass(classId, it) }
+  }
+
+  fun getNamedClass(fqName: String): IrClassSymbol? = namedClasses[fqName]
+
+  fun setNamedClass(fqName: String, symbol: IrClassSymbol?) {
+    namedClasses[fqName] = symbol
+  }
+
+  /** A cached null means the finder already tried this name and found no class. */
+  inline fun getOrPutNamedClass(fqName: String, resolve: () -> IrClassSymbol?): IrClassSymbol? {
+    if (fqName in namedClasses) {
+      return getNamedClass(fqName)
+    }
+
+    return resolve().also { setNamedClass(fqName, it) }
+  }
+
+  fun getCallable(callee: TCallee): IrSimpleFunctionSymbol? = callables[callee]
+
+  fun setCallable(callee: TCallee, symbol: IrSimpleFunctionSymbol) {
+    callables[callee] = symbol
+  }
+
+  inline fun getOrPutCallable(callee: TCallee, resolve: () -> IrSimpleFunctionSymbol): IrSimpleFunctionSymbol {
+    return getCallable(callee) ?: resolve().also { setCallable(callee, it) }
+  }
 
   companion object {
     private var IrModuleFragment.bevercSymbols: SymbolCache? by irAttribute(copyByDefault = false)
 
     /** The cache of the module [scope] belongs to (a fresh one for a scope outside of any source file). */
     fun of(scope: IrDeclarationParent): SymbolCache {
-      val module = ((scope as? IrFile) ?: (scope as? IrDeclaration)?.fileOrNull)?.module ?: return SymbolCache()
+      val module = ((scope as? IrFile)
+        ?: (scope as? IrDeclaration)?.fileOrNull)?.module
+        ?: return SymbolCache()
+
       return module.bevercSymbols ?: SymbolCache().also { module.bevercSymbols = it }
     }
   }

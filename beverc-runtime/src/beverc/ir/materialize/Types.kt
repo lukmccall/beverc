@@ -56,17 +56,16 @@ internal fun MaterializeContext.isStaticUpcast(from: IrType, to: IrType): Boolea
   return from.isSubtypeOf(to, typeSystem)
 }
 
-internal fun MaterializeContext.classSymbol(classId: String): IrClassSymbol = symbols.classes.getOrPut(classId) {
-  finder.findClass(ClassId.fromString(classId))
-    ?: fail("class $classId is not available in this compilation (is the library declaring it on the classpath?)")
+internal fun MaterializeContext.classSymbol(classId: String): IrClassSymbol {
+  return symbols.getOrPutClass(classId) {
+    finder.findClass(ClassId.fromString(classId))
+      ?: fail("class $classId is not available in this compilation (is the library declaring it on the classpath?)")
+  }
 }
 
 internal fun MaterializeContext.namedClass(fqName: String): IrClassSymbol =
   findNamedClass(fqName) ?: fail("class '$fqName' is not available in this compilation")
 
 internal fun MaterializeContext.findNamedClass(fqName: String): IrClassSymbol? {
-  // Cache failed lookups too. A missing class has an explicit null entry.
-  val namedClasses = symbols.namedClasses
-  if (fqName in namedClasses) return namedClasses[fqName]
-  return finder.findClassByName(fqName).also { namedClasses[fqName] = it }
+  return symbols.getOrPutNamedClass(fqName) { finder.findClassByName(fqName) }
 }
