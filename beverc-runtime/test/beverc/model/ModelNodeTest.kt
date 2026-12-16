@@ -4,6 +4,7 @@ import beverc.BevercInternalApi
 import beverc.internal.decodeModel
 import beverc.internal.encodeModel
 import beverc.internal.serialization.BevercFormat
+import beverc.internal.serialization.VERSION
 import beverc.model.expr.TExpr
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -165,11 +166,11 @@ class ModelNodeTest {
 
   @Test
   fun `older and newer formats fail before any fields are read`() {
-    for (version in listOf(1, 2, 254)) {
+    for (version in listOf(VERSION - 1, VERSION + 1, 254)) {
       // The first byte is the version, shifted by one when packed into a JVM string.
       val chunk = (version + 1).toChar().toString()
       val error = assertFailsWith<IllegalStateException> { decodeModel(chunk) }
-      assertContains(error.message.orEmpty(), "format version $version, this runtime reads version 3")
+      assertContains(error.message.orEmpty(), "format version $version, this runtime reads version $VERSION")
     }
   }
 

@@ -39,5 +39,5 @@ internal object BevercNames {
   val SHAPE_INTRINSIC = FqName("beverc.shape")
 
   /** `MembersBuilder.supertypes`, the DSL function whose `KClass` overload is rewritten to the `String` one. */
-  val SUPERTYPES_FUNCTION = FqName("beverc.plugin.MembersBuilder.supertypes")
+  val SUPERTYPES_FUNCTION = FqName("beverc.plugin.dsl.MembersBuilder.supertypes")
 }

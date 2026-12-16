@@ -45,6 +45,11 @@ class Person {
   fun secret(): String {
     return "redefined in " + "Person"
   }
+
+  @Stub
+  fun secret(label: String): String {
+    return "stubbed " + "secret"
+  }
 }
 
 @AutoToString

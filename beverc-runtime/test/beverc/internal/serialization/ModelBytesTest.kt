@@ -14,8 +14,8 @@ class ModelBytesTest {
     output.string("")
     output.string("é")
     val bytes = output.finish()
-    // Version 3, two strings (two UTF-8 bytes and zero bytes), then their indexes.
-    assertContentEquals(byteArrayOf(3, 2, 2, 0xC3.toByte(), 0xA9.toByte(), 0, 0, 1, 0), bytes)
+    // Version, two strings (two UTF-8 bytes and zero bytes), then their indexes.
+    assertContentEquals(byteArrayOf(VERSION.toByte(), 2, 2, 0xC3.toByte(), 0xA9.toByte(), 0, 0, 1, 0), bytes)
 
     val input = ModelInput(bytes)
     assertEquals("é", input.string())
@@ -43,7 +43,7 @@ class ModelBytesTest {
 
   @Test
   fun `invalid string lengths and indexes fail`() {
-    assertFailsWith<SerializationException> { ModelInput(byteArrayOf(3, 1, 2, 65)) }
-    assertFailsWith<SerializationException> { ModelInput(byteArrayOf(3, 0, 0)).string() }
+    assertFailsWith<SerializationException> { ModelInput(byteArrayOf(VERSION.toByte(), 1, 2, 65)) }
+    assertFailsWith<SerializationException> { ModelInput(byteArrayOf(VERSION.toByte(), 0, 0)).string() }
   }
 }

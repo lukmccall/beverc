@@ -27,7 +27,7 @@ import org.jetbrains.kotlin.name.Name
 /**
  * Generates a member function of [owner] whose signature is taken from [instance].
  *
- * The body is filled later by [beverc.plugin.BevercIrGenerationExtension] (it recognizes the
+ * The body is filled later by [beverc.plugin.ir.BevercIrGenerationExtension] (it recognizes the
  * [BevercTemplateKey] the declaration is generated with), so make sure that extension is registered.
  *
  * With [isOverride], the function implements / overrides a member inherited by [owner] (e.g. `toString` or an

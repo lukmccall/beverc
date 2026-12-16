@@ -16,6 +16,10 @@ import beverc.example.*
 @Greeter
 class Person(val name: String) {
   fun secret(): String = "original"
+
+  // The function rule takes precedence over Greeter's member rule for this overload only.
+  @Stub
+  fun secret(label: String): String = label
 }
 
 @AutoToString
@@ -53,6 +57,7 @@ fun box(): String {
   val failures = listOfNotNull(
     check(Person("Ann").shout("hi"), "Person says HI"),
     check(Person("Ann").secret(), "redefined in Person"),
+    check(Person("Ann").secret("original"), "stubbed secret"),
     check(Point(1, 2).toString(), "Point#33"),
     check("${Point(0, 5)}", "Point#5"),
     check(versions.sorted().map { it.number }, listOf(1, 2, 3)),

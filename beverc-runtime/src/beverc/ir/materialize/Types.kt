@@ -3,7 +3,7 @@ package beverc.ir.materialize
 import beverc.internal.toVariance
 import beverc.model.TType
 import beverc.model.TTypeArgument
-import beverc.plugin.findClassByName
+import beverc.plugin.selection.findClassByName
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.IrTypeArgument
