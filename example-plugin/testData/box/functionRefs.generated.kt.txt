@@ -3,6 +3,12 @@ package test
 
 class Calculator {
   @Forward
+  fun collect(label: String, first: Int, second: Int): String {
+    record(what = "collect")
+    return <this>.collectImpl<Int>(label = label, values = [first, second])
+  }
+
+  @Forward
   fun describe(label: String, value: Int): String {
     record(what = "describe")
     return <this>.describeImpl(label = label, value = value)

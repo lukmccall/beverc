@@ -1,6 +1,7 @@
 package beverc.ir
 
-import beverc.ir.materialize.IrTemplateMaterializer
+import beverc.ir.materialize.MaterializeContext
+import beverc.ir.materialize.materializeBody
 import beverc.model.FunctionTemplate
 import beverc.model.TType
 import beverc.model.TVisibility
@@ -28,7 +29,7 @@ public class BevercTemplateException(message: String) : IllegalStateException(me
 public object IrTemplates {
   /** Fills the body of [function], whose signature was generated in FIR from the same template. */
   public fun generateBody(function: IrSimpleFunction, instance: TemplateInstance, context: IrPluginContext) {
-    IrTemplateMaterializer(context, function, instance).materialize()
+    MaterializeContext(context, function, instance).materializeBody()
   }
 
   /**
@@ -55,7 +56,7 @@ public object IrTemplates {
    */
   public fun constructorBody(constructor: IrConstructor, template: FunctionTemplate?, context: IrPluginContext) {
     val bodyTemplate = template ?: EMPTY_TEMPLATE
-    IrTemplateMaterializer(context, constructor, bodyTemplate.instantiate("<init>")).materializeConstructorBody(constructor)
+    MaterializeContext(context, constructor, bodyTemplate.instantiate("<init>")).materializeBody()
   }
 
   private val EMPTY_TEMPLATE = FunctionTemplate(

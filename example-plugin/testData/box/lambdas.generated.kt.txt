@@ -67,6 +67,11 @@ fun add(a: Int, b: Int): Int {
 }
 
 @Stub
+fun String.addLastTwo(label: String, a: Int, b: Int): Int {
+  return a.plus(other = b)
+}
+
+@Stub
 fun addWithDefault(a: Int, b: Int = 10): Int {
   return a.plus(other = b)
 }

@@ -1,22 +1,6 @@
 package beverc.plugin
 
-import java.util.concurrent.ConcurrentHashMap
 import beverc.fir.ShapeParameter
-import beverc.fir.bind
-import beverc.fir.callableNames
-import beverc.fir.createCompanionObjectFromShape
-import beverc.fir.createConstructorsFromShape
-import beverc.fir.createFunctionFromShape
-import beverc.fir.createFunctionsFromShape
-import beverc.fir.createMemberFunctionFromTemplate
-import beverc.fir.createNestedClassFromShape
-import beverc.fir.createPropertiesFromShape
-import beverc.fir.createTopLevelClassFromShape
-import beverc.fir.createTopLevelFunctionFromTemplate
-import beverc.fir.memberNameSet
-import beverc.ir.BevercTemplateException
-import beverc.ir.IrDeclarations
-import beverc.ir.IrTemplates
 import beverc.model.ClassShape
 import beverc.model.FunctionTemplate
 import beverc.model.MemberShape
@@ -26,57 +10,26 @@ import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
-import org.jetbrains.kotlin.descriptors.ClassKind
-import org.jetbrains.kotlin.KtRealSourceElementKind
-import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
-import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
-import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
-import org.jetbrains.kotlin.fir.analysis.checkers.declaration.DeclarationCheckers
-import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
-import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
-import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
-import org.jetbrains.kotlin.fir.declarations.FirClass
-import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
-import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
-import org.jetbrains.kotlin.fir.extensions.*
+import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
-import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
+import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.scopes.impl.toConeType
-import org.jetbrains.kotlin.fir.symbols.SymbolInternals
-import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeStarProjection
-import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
-import org.jetbrains.kotlin.fir.types.classId
-import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.constructType
-import org.jetbrains.kotlin.fir.types.renderReadable
-import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
-import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.kotlinFqName
-import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
-import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
-import org.jetbrains.kotlin.name.SpecialNames
-import org.jetbrains.kotlin.name.StandardClassIds
 import kotlin.reflect.KClass
 
 /**
@@ -122,12 +75,12 @@ public class BevercPluginBuilder internal constructor() {
     where: (ClassInfo) -> Boolean = { true },
     block: MembersBuilder.() -> Unit,
   ) {
-    members(ClassSelector.Annotated(FqName(annotationFqName)), where, block)
+    members(ClassSelector.Annotated(FqName(annotationFqName), where), block)
   }
 
   /** Generates / implements / redefines members of the class [fqName] (e.g. `"com.example.X"`). */
   public fun classNamed(fqName: String, block: MembersBuilder.() -> Unit) {
-    members(ClassSelector.Named(fqName), { true }, block)
+    members(ClassSelector.Named(fqName), block)
   }
 
   /**
@@ -135,17 +88,21 @@ public class BevercPluginBuilder internal constructor() {
    * `classesMatching({ it.hasProperty("id") }) { ... }`. See [ClassInfo] for what can be queried.
    */
   public fun classesMatching(predicate: (ClassInfo) -> Boolean, block: MembersBuilder.() -> Unit) {
-    members(ClassSelector.Matching(predicate), { true }, block)
+    members(ClassSelector.Matching(predicate), block)
   }
 
-  private fun members(selector: ClassSelector, where: (ClassInfo) -> Boolean, block: MembersBuilder.() -> Unit) {
+  private fun members(selector: ClassSelector, block: MembersBuilder.() -> Unit) {
     val builder = MembersBuilder().apply(block)
     require(selector !is ClassSelector.Matching || builder.classes.none { it is ClassSpec.TopLevel }) {
       "topLevelClass needs classesAnnotatedWith or classNamed: FIR lists top-level classes before it can match classes by structure"
     }
     memberRules += MemberRule(
-      selector, where, builder.functions.toList(), builder.replacements.toList(), builder.supertypes.toList(),
-      builder.classes.toList(), builder.irBlocks.toList(),
+      selector = selector,
+      functions = builder.functions.toList(),
+      replacements = builder.replacements.toList(),
+      supertypes = builder.supertypes.toList(),
+      classes = builder.classes.toList(),
+      irBlocks = builder.irBlocks.toList(),
     )
   }
 
@@ -197,17 +154,17 @@ public class MembersBuilder internal constructor() {
     splices: MemberContext.() -> Map<String, Any?> = { emptyMap() },
   ) {
     requireName(template, name)
-    add(name, isOverride = false) { template.instantiate(name, splices()) }
+    functions += MemberFunction(name, isOverride = false) { template.instantiate(name, splices()) }
   }
 
   /** Generates [template] (typically a lambda) as a new member function named [name]. */
   public fun function(name: String, template: FunctionTemplate) {
-    add(name, isOverride = false) { template.instantiate(name) }
+    function(name) { template }
   }
 
   /** Generates a new member function named [name] from a template created per class (e.g. a lambda capturing values). */
   public fun function(name: String, template: MemberContext.() -> FunctionTemplate) {
-    add(name, isOverride = false) { template().instantiate(name) }
+    functions += MemberFunction(name, isOverride = false) { template().instantiate(name) }
   }
 
   /**
@@ -216,16 +173,12 @@ public class MembersBuilder internal constructor() {
    * leading `self: This` parameter is the receiver: `implement("toString", template { self: This -> "..." })`.
    */
   public fun implement(name: String, template: FunctionTemplate) {
-    add(name, isOverride = true) { template.instantiate(name) }
+    implement(name) { template }
   }
 
   /** [implement] with a template created per class. */
   public fun implement(name: String, template: MemberContext.() -> FunctionTemplate) {
-    add(name, isOverride = true) { template().instantiate(name) }
-  }
-
-  private fun add(name: String, isOverride: Boolean, instance: MemberContext.() -> TemplateInstance) {
-    functions += MemberFunction(name, isOverride, instance)
+    functions += MemberFunction(name, isOverride = true) { template().instantiate(name) }
   }
 
   /**
@@ -233,7 +186,7 @@ public class MembersBuilder internal constructor() {
    * `external` functions get a body (and stop being `external`).
    */
   public fun replaceBody(name: String, template: FunctionTemplate) {
-    replacements += Replacement(name) { template }
+    replaceBody(name) { template }
   }
 
   /** [replaceBody] with a template chosen per function; return `null` to keep a function unchanged. */
@@ -347,7 +300,7 @@ public class FunctionsBuilder internal constructor() {
 
   /** Replaces the bodies of the matching functions with [template]. */
   public fun replaceBody(template: FunctionTemplate) {
-    replacements += Replacement(name = null) { template }
+    replaceBody { template }
   }
 
   /** Replaces bodies with a template chosen per function; return `null` to keep a function unchanged. */
@@ -435,7 +388,7 @@ public class BodyContext internal constructor(public val function: IrSimpleFunct
 }
 
 internal sealed class ClassSelector {
-  class Annotated(val annotation: FqName) : ClassSelector() {
+  class Annotated(val annotation: FqName, val where: (ClassInfo) -> Boolean) : ClassSelector() {
     val predicate = LookupPredicate.create { annotated(annotation) }
   }
 
@@ -444,13 +397,14 @@ internal sealed class ClassSelector {
   class Matching(val predicate: (ClassInfo) -> Boolean) : ClassSelector()
 
   fun matches(session: FirSession, owner: FirClassSymbol<*>): Boolean = when (this) {
-    is Annotated -> session.predicateBasedProvider.matches(predicate, owner)
+    is Annotated -> session.predicateBasedProvider.matches(predicate, owner) && where(owner.toClassInfo())
     is Named -> owner.classId.asSingleFqName().asString() == fqName || owner.classId.asString() == fqName
     is Matching -> predicate(owner.toClassInfo())
   }
 
   fun matches(irClass: IrClass): Boolean = when (this) {
-    is Annotated -> irClass.hasAnnotation(annotation)
+    // Local classes have no ClassInfo, so `where` cannot exclude them.
+    is Annotated -> irClass.hasAnnotation(annotation) && (irClass.classId == null || where(irClass.toClassInfo()))
     is Named -> irClass.kotlinFqName.asString() == fqName || irClass.classId?.asString() == fqName
     is Matching -> irClass.classId != null && predicate(irClass.toClassInfo())
   }
@@ -476,23 +430,12 @@ internal sealed class FunctionSelector {
 
 internal class MemberRule(
   val selector: ClassSelector,
-  val where: (ClassInfo) -> Boolean,
   val functions: List<MemberFunction>,
   val replacements: List<Replacement>,
   val supertypes: List<SupertypeSpec>,
   val classes: List<ClassSpec>,
   val irBlocks: List<IrClassContext.() -> Unit>,
-) {
-  fun matches(session: FirSession, owner: FirClassSymbol<*>): Boolean =
-    selector.matches(session, owner) && where(owner.toClassInfo())
-
-  // Local classes have no ClassInfo; `where` can't exclude them (FIR never generates into them anyway).
-  fun matches(irClass: IrClass): Boolean =
-    selector.matches(irClass) && (irClass.classId == null || where(irClass.toClassInfo()))
-
-  /** The rule declares something beverc has to visit in IR for each selected class. */
-  val hasIrClassWork: Boolean get() = classes.isNotEmpty() || irBlocks.isNotEmpty()
-}
+)
 
 internal class FunctionRule(val selector: FunctionSelector, val replacements: List<Replacement>, val siblings: List<SiblingSpec>)
 
@@ -511,17 +454,19 @@ internal class TopLevelFunction(val packageFqName: FqName, val instance: Templat
 public class BevercPlugin internal constructor(
   internal val memberRules: List<MemberRule>,
   internal val functionRules: List<FunctionRule>,
-  internal val topLevelFunctions: List<TopLevelFunction>,
+  topLevelFunctions: List<TopLevelFunction>,
 ) {
   internal val topLevelPackages: Set<FqName> = topLevelFunctions.mapTo(HashSet()) { it.packageFqName } +
     memberRules.flatMap { rule -> rule.classes.filterIsInstance<ClassSpec.TopLevel>().map { it.packageFqName } }
-  internal val topLevelCallableIds: Set<CallableId> = topLevelFunctions.mapTo(LinkedHashSet()) { it.callableId }
+  internal val functionsById = topLevelFunctions.groupBy { it.callableId }
 
   /** Names of the members `replaceBody` rules redefine, to skip every other function quickly. */
-  internal val replacedMemberNames: Set<String> = memberRules.flatMap { rule -> rule.replacements.mapNotNull { it.name } }.toSet()
+  internal val replacedMemberNames: Set<String> =
+    memberRules.flatMap { it.replacements }.mapNotNullTo(mutableSetOf()) { it.name }
 
-  internal val hasSupertypes: Boolean = memberRules.any { it.supertypes.isNotEmpty() }
-  internal val hasSiblings: Boolean = functionRules.any { it.siblings.isNotEmpty() }
+  internal val irClassRules = memberRules.filter { it.classes.isNotEmpty() || it.irBlocks.isNotEmpty() }
+  internal val supertypeRules = memberRules.filter { it.supertypes.isNotEmpty() }
+  internal val siblingRules = functionRules.filter { it.siblings.isNotEmpty() }
   internal val hasTopLevelClasses: Boolean = memberRules.any { rule -> rule.classes.any { it is ClassSpec.TopLevel } }
 
   /** Registers FIR (signatures) and IR (bodies) extensions implementing this plugin. */
@@ -539,445 +484,4 @@ public class BevercTemplateKey(
   public val isOverride: Boolean = false,
 ) : GeneratedDeclarationKey() {
   override fun toString(): String = "Beverc(${instance.name})"
-}
-
-// ---------------------------------------------------------------------------------------------------- FIR
-
-internal class BevercFirExtensionRegistrar(private val plugin: BevercPlugin) : FirExtensionRegistrar() {
-  override fun ExtensionRegistrarContext.configurePlugin() {
-    +{ session: FirSession -> BevercDeclarationGenerator(session, plugin) }
-    if (plugin.hasSupertypes) {
-      +{ session: FirSession -> BevercSupertypeGenerator(session, plugin) }
-      +{ session: FirSession -> BevercSupertypeChecker(session, plugin) }
-    }
-    registerDiagnosticContainers(BevercRuntimeErrors)
-  }
-}
-
-private fun FirDeclarationPredicateRegistrar.registerSelectors(plugin: BevercPlugin) {
-  plugin.memberRules.forEach { rule -> (rule.selector as? ClassSelector.Annotated)?.let { register(it.predicate) } }
-  plugin.functionRules.forEach { rule ->
-    if (rule.siblings.isNotEmpty()) (rule.selector as? FunctionSelector.Annotated)?.let { register(it.predicate) }
-  }
-}
-
-private val FirClassSymbol<*>.isPluginGenerated: Boolean get() = origin is FirDeclarationOrigin.Plugin
-
-private fun FirClassSymbol<*>.isGeneratedWith(key: GeneratedDeclarationKey): Boolean =
-  (origin as? FirDeclarationOrigin.Plugin)?.key == key
-
-/** A class generated from [spec] for the selected class [owner] (or the user's companion [spec] adds members to). */
-private class GeneratedClass(val spec: ClassSpec, val owner: FirClassSymbol<*>, val declaresConstructors: Boolean)
-
-/**
- * The FIR declarations of [plugin]: template functions, classes and members from shapes, siblings. Registered by
- * [BevercPlugin.registerExtensions]; a plugin with its own `FirExtensionRegistrar` registers it there (or a subclass,
- * to keep an existing name): `+{ session: FirSession -> BevercDeclarationGenerator(session, plugin) }`.
- */
-@OptIn(SymbolInternals::class, DirectDeclarationsAccess::class)
-public open class BevercDeclarationGenerator(
-  session: FirSession,
-  private val plugin: BevercPlugin,
-) : FirDeclarationGenerationExtension(session) {
-
-  override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    registerSelectors(plugin)
-  }
-
-  /** FIR asks once per generated name: match each class against the rules only once. */
-  private val rulesByClass = ConcurrentHashMap<FirClassSymbol<*>, List<MemberRule>>()
-
-  private fun rulesFor(owner: FirClassSymbol<*>): List<MemberRule> = rulesByClass.getOrPut(owner) {
-    plugin.memberRules.filter { it.matches(session, owner) }
-  }
-
-  private fun functionsFor(owner: FirClassSymbol<*>): List<MemberFunction> =
-    if (owner.classKind != ClassKind.CLASS && owner.classKind != ClassKind.OBJECT) emptyList()
-    else rulesFor(owner).flatMap { it.functions }
-
-  /** Class specs apply to the user's classes only, never to what a plugin generated. */
-  private fun classSpecsFor(owner: FirClassSymbol<*>): List<ClassSpec> =
-    if (owner.isPluginGenerated) emptyList() else rulesFor(owner).flatMap { it.classes }
-
-  // ------------------------------------------------------------------------------------------ classes
-
-  private val generatedByClass = ConcurrentHashMap<FirClassSymbol<*>, List<GeneratedClass>>()
-
-  /** What [classSymbol] was generated from (or, for a user-written companion, what adds members to it). */
-  private fun generatedClasses(classSymbol: FirClassSymbol<*>): List<GeneratedClass> = generatedByClass.getOrPut(classSymbol) {
-    topLevelClasses[classSymbol.classId]?.let { (owner, spec) ->
-      return@getOrPut if (classSymbol.isGeneratedWith(spec.key)) listOf(GeneratedClass(spec, owner, declaresConstructors = true)) else emptyList()
-    }
-    val outerId = classSymbol.classId.outerClassId ?: return@getOrPut emptyList()
-    val outer = session.symbolProvider.getClassLikeSymbolByClassId(outerId) as? FirClassSymbol<*> ?: return@getOrPut emptyList()
-    val specs = classSpecsFor(outer)
-    val companions = specs.filterIsInstance<ClassSpec.Companion>()
-    specs.mapNotNull { spec ->
-      when (spec) {
-        is ClassSpec.Nested ->
-          if (classSymbol.name == spec.name && classSymbol.isGeneratedWith(spec.key)) GeneratedClass(spec, outer, true) else null
-        // Only the companion beverc generated (from the first companion spec) declares constructors.
-        is ClassSpec.Companion -> if ((classSymbol as? FirRegularClassSymbol)?.isCompanion != true) null else
-          GeneratedClass(spec, outer, declaresConstructors = spec === companions.first() && classSymbol.isGeneratedWith(spec.key))
-        is ClassSpec.TopLevel -> null
-      }
-    }
-  }
-
-  private fun GeneratedClass.bound() = spec.bind(MemberContext(session, owner))
-
-  override fun getNestedClassifiersNames(classSymbol: FirClassSymbol<*>, context: NestedClassGenerationContext): Set<Name> =
-    classSpecsFor(classSymbol).mapNotNullTo(LinkedHashSet()) { spec ->
-      when (spec) {
-        is ClassSpec.Nested -> spec.name
-        is ClassSpec.Companion ->
-          if ((classSymbol as? FirRegularClassSymbol)?.companionObjectSymbol == null) SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT else null
-        is ClassSpec.TopLevel -> null
-      }
-    }
-
-  override fun generateNestedClassLikeDeclaration(
-    owner: FirClassSymbol<*>,
-    name: Name,
-    context: NestedClassGenerationContext,
-  ): FirClassLikeSymbol<*>? {
-    val specs = classSpecsFor(owner)
-    val memberContext = MemberContext(session, owner)
-    specs.filterIsInstance<ClassSpec.Nested>().firstOrNull { it.name == name }?.let { spec ->
-      return createNestedClassFromShape(owner, name, spec.bind(memberContext), spec.key).symbol
-    }
-    if (name == SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT) {
-      val spec = specs.filterIsInstance<ClassSpec.Companion>().firstOrNull() ?: return null
-      return createCompanionObjectFromShape(owner, spec.bind(memberContext), spec.key).symbol
-    }
-    return null
-  }
-
-  /** Top-level classes by id, with the selected class and spec each is generated for. */
-  private val topLevelClasses: Map<ClassId, Pair<FirClassSymbol<*>, ClassSpec.TopLevel>> by lazy {
-    if (!plugin.hasTopLevelClasses) return@lazy emptyMap()
-    buildMap {
-      for (rule in plugin.memberRules) {
-        val specs = rule.classes.filterIsInstance<ClassSpec.TopLevel>()
-        if (specs.isEmpty()) continue
-        for (owner in candidatesOf(rule.selector)) {
-          if (owner.isPluginGenerated || !rule.matches(session, owner)) continue
-          val info = owner.toClassInfo()
-          for (spec in specs) {
-            val classId = ClassId(spec.packageFqName, Name.identifier(spec.name(info)))
-            check(classId !in this) { "beverc: top-level class $classId is generated for two classes" }
-            put(classId, owner to spec)
-          }
-        }
-      }
-    }
-  }
-
-  private fun candidatesOf(selector: ClassSelector): List<FirClassSymbol<*>> = when (selector) {
-    is ClassSelector.Annotated -> session.predicateBasedProvider.getSymbolsByPredicate(selector.predicate).filterIsInstance<FirClassSymbol<*>>()
-    is ClassSelector.Named -> listOfNotNull(
-      session.findClassByName<FirClassSymbol<*>>(selector.fqName)
-    )
-    is ClassSelector.Matching -> emptyList() // rejected when the plugin is built
-  }
-
-  override fun getTopLevelClassIds(): Set<ClassId> = topLevelClasses.keys
-
-  override fun generateTopLevelClassLikeDeclaration(classId: ClassId): FirClassLikeSymbol<*>? {
-    val (owner, spec) = topLevelClasses[classId] ?: return null
-    return createTopLevelClassFromShape(classId, spec.bind(MemberContext(session, owner)), spec.key).symbol
-  }
-
-  // ------------------------------------------------------------------------------------------ siblings
-
-  /** The functions of [owner] a `sibling` rule selects, with the spec of each sibling. */
-  private val siblingsByClass = ConcurrentHashMap<FirClassSymbol<*>, List<Pair<SiblingSpec, SiblingContext>>>()
-
-  private fun siblingsOf(owner: FirClassSymbol<*>): List<Pair<SiblingSpec, SiblingContext>> = siblingsByClass.getOrPut(owner) {
-    if (!plugin.hasSiblings || owner.isPluginGenerated) return@getOrPut emptyList()
-    val functions = owner.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>()
-    plugin.functionRules.filter { it.siblings.isNotEmpty() }.flatMap { rule ->
-      functions.filter { rule.selector.matches(session, it) }.flatMap { original ->
-        val context = SiblingContext(session, owner, original)
-        rule.siblings.map { it to context }
-      }
-    }
-  }
-
-  // ------------------------------------------------------------------------------------------ members
-
-  override fun getCallableNamesForClass(classSymbol: FirClassSymbol<*>, context: MemberGenerationContext): Set<Name> {
-    val names = functionsFor(classSymbol).mapTo(LinkedHashSet()) { Name.identifier(it.name) }
-    for (generated in generatedClasses(classSymbol)) {
-      names += if (generated.declaresConstructors) generated.spec.shape.callableNames else generated.spec.shape.memberNameSet
-    }
-    siblingsOf(classSymbol).mapTo(names) { (spec, siblingContext) -> spec.name(siblingContext) }
-    return names
-  }
-
-  override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
-    val owner = context.owner
-    return generatedClasses(owner).filter { it.declaresConstructors }.flatMap { generated ->
-      // Objects delegate to `Any()`.
-      val isObject = generated.spec is ClassSpec.Companion || generated.spec.shape.kind == TClassKind.OBJECT
-      createConstructorsFromShape(owner, generated.bound(), generated.spec.key, generateDelegatedNoArgConstructorCall = isObject)
-    }.map { it.symbol }
-  }
-
-  override fun generateProperties(callableId: CallableId, context: MemberGenerationContext?): List<FirPropertySymbol> {
-    val owner = context?.owner ?: return emptyList()
-    return generatedClasses(owner).flatMap { generated ->
-      createPropertiesFromShape(owner, generated.bound(), callableId.callableName, generated.spec.key)
-    }.map { it.symbol }
-  }
-
-  override fun generateFunctions(callableId: CallableId, context: MemberGenerationContext?): List<FirNamedFunctionSymbol> {
-    val owner = context?.owner
-    if (owner == null) {
-      return plugin.topLevelFunctions
-        .filter { it.callableId == callableId }
-        .map { createTopLevelFunctionFromTemplate(it.packageFqName, it.instance, it.fileName).symbol }
-    }
-    val name = callableId.callableName
-    val memberContext = MemberContext(session, owner)
-    val fromTemplates = functionsFor(owner)
-      .filter { it.name == name.asString() }
-      .map { function -> createMemberFunctionFromTemplate(owner, function.instance(memberContext), function.isOverride) }
-    val fromShapes = generatedClasses(owner).flatMap { generated ->
-      createFunctionsFromShape(owner, generated.bound(), name, generated.spec.key)
-    }
-    val siblings = siblingsOf(owner).filter { (spec, siblingContext) -> spec.name(siblingContext) == name }.map { (spec, siblingContext) ->
-      val shape = spec.shape.bind(spec.typeArguments(siblingContext))
-      createFunctionFromShape(owner, shape, spec.member, spec.key, name, spec.parameters(siblingContext)).also {
-        it.siblingOrigin = SiblingOrigin(siblingContext.original, spec)
-      }
-    }
-    return (fromTemplates + fromShapes + siblings).map { it.symbol }
-  }
-
-  @ExperimentalTopLevelDeclarationsGenerationApi
-  override fun getTopLevelCallableIds(): Set<CallableId> = plugin.topLevelCallableIds
-
-  override fun hasPackage(packageFqName: FqName): Boolean = packageFqName in plugin.topLevelPackages
-}
-
-/**
- * Adds the supertypes of [plugin]'s `supertypes(...)` rules. Registered by [BevercPlugin.registerExtensions] when
- * there are any; a plugin with its own `FirExtensionRegistrar` registers it there (or a subclass).
- */
-public open class BevercSupertypeGenerator(
-  session: FirSession,
-  private val plugin: BevercPlugin,
-) : FirSupertypeGenerationExtension(session) {
-  override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    registerSelectors(plugin)
-  }
-
-  override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean =
-    (declaration.symbol as? FirClassSymbol<*>)?.let { plugin.supertypeSpecsFor(session, it).isNotEmpty() } == true
-
-  override fun computeAdditionalSupertypes(
-    classLikeDeclaration: FirClassLikeDeclaration,
-    resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: TypeResolveService,
-  ): List<ConeKotlinType> {
-    val owner = classLikeDeclaration.symbol as? FirClassSymbol<*> ?: return emptyList()
-    return additionalSupertypes(plugin, owner, resolvedSupertypes.map { it.coneType }).types
-  }
-}
-
-/**
- * Reports, on the selected class, the `supertypes(...)` rules of [plugin] that [BevercSupertypeGenerator] could not
- * apply. Registered with it by [BevercPlugin.registerExtensions]; a plugin with its own `FirExtensionRegistrar`
- * registers both (and `registerDiagnosticContainers(BevercRuntimeErrors)`).
- */
-public open class BevercSupertypeChecker(
-  session: FirSession,
-  private val plugin: BevercPlugin,
-) : FirAdditionalCheckersExtension(session) {
-  override val declarationCheckers: DeclarationCheckers = object : DeclarationCheckers() {
-    override val classCheckers: Set<FirClassChecker> = setOf(Checker())
-  }
-
-  private inner class Checker : FirClassChecker(MppCheckerKind.Common) {
-    context(context: CheckerContext, reporter: DiagnosticReporter)
-    override fun check(declaration: FirClass) {
-      // Supertypes added by plugins have no source: these are the ones the user wrote.
-      val declared = declaration.superTypeRefs.filter { it.source?.kind is KtRealSourceElementKind }.map { it.coneType }
-      for (problem in additionalSupertypes(plugin, declaration.symbol, declared).problems) {
-        reporter.reportOn(declaration.source, BevercRuntimeErrors.SUPERTYPE_NOT_APPLICABLE, problem, context)
-      }
-    }
-  }
-}
-
-private fun BevercPlugin.supertypeSpecsFor(session: FirSession, owner: FirClassSymbol<*>): List<SupertypeSpec> =
-  if (owner.isPluginGenerated) emptyList()
-  else memberRules.filter { it.supertypes.isNotEmpty() && it.matches(session, owner) }.flatMap { it.supertypes }
-
-/** The supertypes [plugin]'s rules add to [owner], and why some could not be added. */
-private class AdditionalSupertypes(val types: List<ConeKotlinType>, val problems: List<String>)
-
-private fun ConeKotlinType.isInterface(session: FirSession): Boolean {
-  val symbol = classId?.let { session.symbolProvider.getClassLikeSymbolByClassId(it) } as? FirRegularClassSymbol
-  return symbol?.classKind == ClassKind.INTERFACE
-}
-
-/**
- * Resolves [plugin]'s `supertypes(...)` rules for [owner], whose own supertypes are [declared]. A supertype [owner]
- * already has is skipped; the same class with other type arguments is a problem, not silently dropped.
- */
-private fun FirExtension.additionalSupertypes(
-  plugin: BevercPlugin,
-  owner: FirClassSymbol<*>,
-  declared: List<ConeKotlinType>,
-): AdditionalSupertypes {
-  val specs = plugin.supertypeSpecsFor(session, owner)
-  if (specs.isEmpty()) return AdditionalSupertypes(emptyList(), emptyList())
-  val context = MemberContext(session, owner)
-  val types = mutableListOf<ConeKotlinType>()
-  val problems = mutableListOf<String>()
-  for (candidate in specs.flatMap { it.resolve(this, context) }) {
-    when (candidate) {
-      is SupertypeCandidate.Problem -> problems += candidate.message
-      is SupertypeCandidate.Type -> {
-        val type = candidate.type
-        val existing = (declared + types).firstOrNull { it.classId == type.classId }
-        val rendered by lazy { type.renderReadable() }
-        when {
-          type.classId == StandardClassIds.Any -> Unit
-          existing != null && existing.typeArguments.contentEquals(type.typeArguments) -> Unit
-          existing != null ->
-            problems += "cannot add supertype $rendered: the class already has ${existing.renderReadable()}"
-          // A superclass would also need a constructor call, which the class does not make: it would fail at run time.
-          !type.isInterface(session) -> problems += "cannot add supertype $rendered: only interfaces can be added"
-          else -> types += type
-        }
-      }
-    }
-  }
-  return AdditionalSupertypes(types, problems)
-}
-
-// ---------------------------------------------------------------------------------------------------- IR
-
-/**
- * IR part of beverc:
- *  - fills bodies of all functions generated from templates (i.e. with a [BevercTemplateKey] origin);
- *  - fills bodies of declarations [plugin] generated from shapes, and runs its `ir { }` blocks;
- *  - replaces bodies of existing functions matched by [plugin]'s `replaceBody` rules.
- *
- * Registered automatically by [BevercPlugin.registerExtensions]; register it yourself (without a plugin) if you
- * use `createMemberFunctionFromTemplate` / `createTopLevelFunctionFromTemplate` from your own FIR extensions.
- */
-public class BevercIrGenerationExtension(private val plugin: BevercPlugin? = null) : IrGenerationExtension {
-  override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val selectedClasses = if (plugin == null) emptyList() else selectClasses(plugin, moduleFragment)
-    val topLevelClasses = if (plugin?.hasTopLevelClasses == true) topLevelClassesOf(moduleFragment) else emptyMap()
-    for ((rule, owner) in selectedClasses) fillGeneratedClasses(rule, owner, topLevelClasses, pluginContext)
-
-    moduleFragment.acceptChildrenVoid(object : IrVisitorVoid() {
-      override fun visitElement(element: IrElement) {
-        element.acceptChildrenVoid(this)
-      }
-
-      override fun visitSimpleFunction(declaration: IrSimpleFunction) {
-        val key = (declaration.origin as? IrDeclarationOrigin.GeneratedByPlugin)?.pluginKey as? BevercTemplateKey
-        if (key != null && declaration.body == null) {
-          if (key.isOverride && declaration.overriddenSymbols.isEmpty()) {
-            throw BevercTemplateException(
-              "beverc: implemented function '${declaration.name}' does not override anything in " +
-                "${(declaration.parent as? IrClass)?.name}; check its name and signature"
-            )
-          }
-          // Generated members have no source: failures are reported on the class they were generated into.
-          IrTemplates.reportingFailures(declaration, pluginContext) {
-            IrTemplates.generateBody(declaration, key.instance, pluginContext)
-          }
-        } else if (plugin != null && declaration.origin == IrDeclarationOrigin.DEFINED &&
-          (declaration.body != null || declaration.isExternal) // `external` functions can be implemented
-        ) {
-          replaceBodyIfRequested(plugin, declaration, pluginContext)
-        } else if (plugin?.hasSiblings == true && declaration.body == null && declaration.origin is IrDeclarationOrigin.GeneratedByPlugin) {
-          fillSibling(declaration, pluginContext)
-        }
-        super.visitSimpleFunction(declaration)
-      }
-    })
-
-    for ((rule, owner) in selectedClasses) {
-      if (rule.irBlocks.isEmpty()) continue
-      val context = IrClassContext(owner, pluginContext)
-      rule.irBlocks.forEach { it(context) }
-    }
-  }
-
-  /** The user's classes selected by a rule with IR work, collected before anything is changed. */
-  private fun selectClasses(plugin: BevercPlugin, moduleFragment: IrModuleFragment): List<Pair<MemberRule, IrClass>> {
-    val rules = plugin.memberRules.filter { it.hasIrClassWork }
-    if (rules.isEmpty()) return emptyList()
-    val selected = mutableListOf<Pair<MemberRule, IrClass>>()
-    moduleFragment.acceptChildrenVoid(object : IrVisitorVoid() {
-      override fun visitElement(element: IrElement) {
-        element.acceptChildrenVoid(this)
-      }
-
-      override fun visitClass(declaration: IrClass) {
-        if (declaration.origin !is IrDeclarationOrigin.GeneratedByPlugin) {
-          rules.filter { it.matches(declaration) }.mapTo(selected) { it to declaration }
-        }
-        super.visitClass(declaration)
-      }
-    })
-    return selected
-  }
-
-  private fun topLevelClassesOf(moduleFragment: IrModuleFragment): Map<ClassId, IrClass> =
-    moduleFragment.files.flatMap { it.declarations }.filterIsInstance<IrClass>().mapNotNull { c -> c.classId?.let { it to c } }.toMap()
-
-  private fun fillGeneratedClasses(rule: MemberRule, owner: IrClass, topLevel: Map<ClassId, IrClass>, pluginContext: IrPluginContext) {
-    val context = IrClassContext(owner, pluginContext)
-    for (spec in rule.classes) {
-      val generated = when (spec) {
-        is ClassSpec.Nested -> owner.declarations.firstOrNull { it is IrClass && it.name == spec.name && it.isGeneratedWith(spec.key) }
-        is ClassSpec.Companion -> context.companion
-        is ClassSpec.TopLevel -> topLevel[ClassId(spec.packageFqName, Name.identifier(spec.name(context.classInfo)))]
-      } as IrClass? ?: continue // FIR did not generate it (e.g. the class failed to resolve)
-      for (declaration in generated.declarations.toList()) {
-        if (!declaration.isGeneratedWith(spec.key)) continue
-        when (declaration) {
-          is IrConstructor -> if (declaration.body == null) {
-            IrTemplates.constructorBody(declaration, spec.bodies.constructor?.invoke(context), pluginContext)
-          }
-          is IrProperty -> spec.bodies.properties[declaration.name.asString()]?.let { template ->
-            IrDeclarations.initializeProperty(declaration, template(context), pluginContext)
-          }
-          is IrSimpleFunction -> spec.bodies.functions[declaration.name.asString()]?.let { template ->
-            IrTemplates.replaceBody(declaration, template(context), pluginContext)
-          }
-          else -> {}
-        }
-      }
-    }
-  }
-
-  private fun fillSibling(function: IrSimpleFunction, pluginContext: IrPluginContext) {
-    val origin = function.siblingOrigin ?: return
-    val body = origin.spec.body ?: return
-    if (!function.isGeneratedWith(origin.spec.key)) return
-    val template = BodyContext(function, pluginContext).body() ?: return
-    IrTemplates.replaceBody(function, template, pluginContext)
-  }
-
-  private fun replaceBodyIfRequested(plugin: BevercPlugin, function: IrSimpleFunction, pluginContext: IrPluginContext) {
-    val ownerClass = function.parent as? IrClass
-    val name = function.name.asString()
-    val memberReplacements = if (ownerClass == null || name !in plugin.replacedMemberNames) emptyList() else
-      plugin.memberRules.filter { it.matches(ownerClass) }.flatMap { it.replacements }.filter { it.name == name }
-    val replacements = plugin.functionRules.filter { it.selector.matches(function) }.flatMap { it.replacements } + memberReplacements
-    if (replacements.isEmpty()) return
-    val context = BodyContext(function, pluginContext)
-    val template = replacements.firstNotNullOfOrNull { it.template(context) } ?: return
-    IrTemplates.replaceBody(function, template, pluginContext)
-  }
 }

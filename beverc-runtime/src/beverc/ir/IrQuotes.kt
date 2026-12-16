@@ -1,6 +1,8 @@
 package beverc.ir
 
-import beverc.ir.materialize.IrTemplateMaterializer
+import beverc.ir.materialize.MaterializeContext
+import beverc.ir.materialize.materializeExpression
+import beverc.ir.materialize.materializeStatements
 import beverc.model.FunctionTemplate
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.descriptors.DescriptorVisibility
@@ -44,13 +46,13 @@ public class IrQuotes(private val context: IrPluginContext, private val scope: I
 
   /** The template's body as an expression (its statements, then the value it ends with). */
   public fun expression(template: FunctionTemplate, origin: IrStatementOrigin? = null): IrExpression {
-    val result = materializer(template).materializeExpression()
+    val result = contextFor(template).materializeExpression()
     if (origin != null) (result as? IrMemberAccessExpression<*>)?.origin = origin
     return result
   }
 
   /** The template's body as statements. */
-  public fun statements(template: FunctionTemplate): List<IrStatement> = materializer(template).materializeStatements()
+  public fun statements(template: FunctionTemplate): List<IrStatement> = contextFor(template).materializeStatements()
 
   /** `return <the template's value>` from the scope function. */
   public fun returning(template: FunctionTemplate): IrStatement {
@@ -63,8 +65,8 @@ public class IrQuotes(private val context: IrPluginContext, private val scope: I
     buildVariable(scope, SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, IrDeclarationOrigin.DEFINED, Name.identifier(name), type, isVar)
       .also { variable -> variable.initializer = initializer?.let { expression(it) } }
 
-  private fun materializer(template: FunctionTemplate) =
-    IrTemplateMaterializer(context, function, template.instantiate(function?.name?.asString() ?: "expression"), scope)
+  private fun contextFor(template: FunctionTemplate) =
+    MaterializeContext(context, scope, template.instantiate(function?.name?.asString() ?: "expression"))
 }
 
 /** Declarations a plugin adds in IR, to be filled by templates. */

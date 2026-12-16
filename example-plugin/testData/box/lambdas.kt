@@ -35,6 +35,10 @@ fun add(a: Int, b: Int): Int = TODO("implemented by the plugin")
 @Stub
 fun addWithDefault(a: Int, b: Int = 10): Int = TODO()
 
+// A two-parameter lambda binds from the end, skipping the extension receiver and label.
+@Stub
+fun String.addLastTwo(label: String, a: Int, b: Int): Int = TODO()
+
 @Stub
 fun motto(): String = "original motto"
 
@@ -56,6 +60,7 @@ fun box(): String {
     check(Version(5).compareTo(Version(5)), 0),
     check(add(2, 3), 5),
     check(addWithDefault(2), 12),
+    check("receiver".addLastTwo("label", 3, 4), 7),
     check(motto(), "stubbed motto"),
     check(untouched(), 7),
   )
