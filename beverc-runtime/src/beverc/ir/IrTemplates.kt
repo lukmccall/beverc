@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrMemberAccessExpression
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
+import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.util.fileOrNull
 
 /** Thrown when a template cannot be materialized in the target compilation. */
@@ -147,12 +148,22 @@ public object IrTemplates {
       val file = element.fileOrNull
         ?: throw e
 
-      context
-        .diagnosticReporter
-        .at(element, file)
-        .report(BevercRuntimeErrors.TEMPLATE_NOT_APPLICABLE, e.message ?: "template is not applicable")
+      // A body that failed stays empty, so it can be attempted again: report each failure once. (From Kotlin 2.4 the
+      // test framework shows repeated diagnostics once; before, as many times as they were reported.)
+      val message = e.message ?: "template is not applicable"
+      val reported = element.reportedTemplateFailures
+        ?: HashSet<String>().also { element.reportedTemplateFailures = it }
+      if (reported.add(message)) {
+        context
+          .diagnosticReporter
+          .at(element, file)
+          .report(BevercRuntimeErrors.TEMPLATE_NOT_APPLICABLE, message)
+      }
 
       return false
     }
   }
+
+  /** The `TEMPLATE_NOT_APPLICABLE` messages already reported on a declaration. */
+  private var IrDeclaration.reportedTemplateFailures: MutableSet<String>? by irAttribute(copyByDefault = false)
 }

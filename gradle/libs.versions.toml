@@ -1,6 +1,8 @@
 [versions]
 # https://github.com/JetBrains/kotlin
-kotlin = "2.4.20"
+# The oldest supported release. Every release in gradle/kotlin-versions.txt is built and tested;
+# `-PkotlinVersion=<version>` overrides this one for the whole build (see settings.gradle.kts).
+kotlin = "2.3.21"
 
 # https://github.com/Kotlin/kotlinx.serialization
 kotlinx-serialization = "1.13.0"

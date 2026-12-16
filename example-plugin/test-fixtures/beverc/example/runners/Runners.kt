@@ -1,5 +1,6 @@
 package beverc.example.runners
 
+import beverc.compiler.runners.JvmBoxTestBase
 import beverc.compiler.services.RegistrarConfigurator
 import beverc.example.ExamplePluginRegistrar
 import beverc.example.handlers.GeneratedFirDumpHandler
@@ -14,7 +15,6 @@ import org.jetbrains.kotlin.test.directives.CodegenTestDirectives
 import org.jetbrains.kotlin.test.directives.FirDiagnosticsDirectives
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives
 import org.jetbrains.kotlin.test.runners.AbstractFirPhasedDiagnosticTest
-import org.jetbrains.kotlin.test.runners.codegen.AbstractJvmBlackBoxCodegenTestBase
 import org.jetbrains.kotlin.test.services.EnvironmentBasedStandardLibrariesPathProvider
 import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
 
@@ -23,7 +23,7 @@ import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
  * Only what the plugin generated is dumped: its FIR into `*.generated.fir.txt`, its IR as Kotlin-like source into
  * `*.generated.kt.txt`.
  */
-open class AbstractExampleBoxTest : AbstractJvmBlackBoxCodegenTestBase(FirParser.LightTree) {
+open class AbstractExampleBoxTest : JvmBoxTestBase() {
   override fun createKotlinStandardLibrariesPathProvider(): KotlinStandardLibrariesPathProvider =
     EnvironmentBasedStandardLibrariesPathProvider
 

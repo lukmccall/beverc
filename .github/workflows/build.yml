@@ -8,8 +8,28 @@ env:
   GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dkotlin.incremental=false"
 
 jobs:
+  # beverc links against compiler internals, so every supported Kotlin release gets its own build and test run.
+  # gradle/kotlin-versions.txt is the single list of those releases (scripts/test-all-versions.sh reads it too).
+  kotlin-versions:
+    name: Kotlin versions
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.read.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read gradle/kotlin-versions.txt
+        id: read
+        run: echo "versions=$(jq -R -s -c 'split("\n") | map(select(length > 0))' gradle/kotlin-versions.txt)" >> "$GITHUB_OUTPUT"
+
   build:
+    name: Kotlin ${{ matrix.kotlin-version }}
+    needs: kotlin-versions
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kotlin-version: ${{ fromJSON(needs.kotlin-versions.outputs.versions) }}
 
     steps:
       - uses: actions/checkout@v4
@@ -19,9 +39,10 @@ jobs:
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew build --continue
+      - run: ./gradlew build --continue -PkotlinVersion=${{ matrix.kotlin-version }}
 
       - uses: mikepenz/action-junit-report@v5
         if: success() || failure()
         with:
+          check_name: JUnit Test Report (Kotlin ${{ matrix.kotlin-version }})
           report_paths: '**/build/test-results/test/TEST-*.xml'
