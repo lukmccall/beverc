@@ -99,12 +99,14 @@ internal class FirRuleIndex(private val session: FirSession, private val plugin:
           if (symbol.name != spec.name || !symbol.isGeneratedWith(spec.key)) return@mapNotNull null
           GeneratedClass(spec, outer)
         }
+
         is ClassSpec.Companion -> {
           if ((symbol as? FirRegularClassSymbol)?.isCompanion != true) return@mapNotNull null
           // Only the first spec creates a companion. Later specs add members to it.
           val created = spec === firstCompanion && symbol.isGeneratedWith(spec.key)
           GeneratedClass(spec, outer, declaresConstructors = created)
         }
+
         is ClassSpec.TopLevel -> null
       }
     }

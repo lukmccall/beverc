@@ -23,7 +23,6 @@ import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.util.classId
-import org.jetbrains.kotlin.ir.util.isFakeOverride
 import org.jetbrains.kotlin.name.ClassId
 
 /**
@@ -50,10 +49,17 @@ public class ClassInfo internal constructor(
   public val propertyNames: List<String>,
   public val functionNames: List<String>,
 ) {
-  public fun hasProperty(name: String): Boolean = name in propertyNames
-  public fun hasFunction(name: String): Boolean = name in functionNames
+  public fun hasProperty(name: String): Boolean {
+    return name in propertyNames
+  }
 
-  override fun toString(): String = "ClassInfo($fqName, properties=$propertyNames, functions=$functionNames)"
+  public fun hasFunction(name: String): Boolean {
+    return name in functionNames
+  }
+
+  override fun toString(): String {
+    return "ClassInfo($fqName, properties=$propertyNames, functions=$functionNames)"
+  }
 
   internal companion object {
     fun create(
@@ -63,66 +69,79 @@ public class ClassInfo internal constructor(
       isGeneric: Boolean,
       properties: List<String>,
       functions: List<String>,
-    ) = ClassInfo(
-      fqName = classId.asSingleFqName().asString(),
-      classId = classId.asString(),
-      simpleName = classId.shortClassName.asString(),
-      packageName = classId.packageFqName.asString(),
-      isObject = kind == ClassKind.OBJECT,
-      isInterface = kind == ClassKind.INTERFACE,
-      isClass = kind == ClassKind.CLASS,
-      isCompanion = isCompanion,
-      isGeneric = isGeneric,
-      propertyNames = properties.distinct(),
-      functionNames = functions.distinct(),
-    )
+    ): ClassInfo {
+      return ClassInfo(
+        fqName = classId.asSingleFqName().asString(),
+        classId = classId.asString(),
+        simpleName = classId.shortClassName.asString(),
+        packageName = classId.packageFqName.asString(),
+        isObject = kind == ClassKind.OBJECT,
+        isInterface = kind == ClassKind.INTERFACE,
+        isClass = kind == ClassKind.CLASS,
+        isCompanion = isCompanion,
+        isGeneric = isGeneric,
+        propertyNames = properties.distinct(),
+        functionNames = functions.distinct(),
+      )
+    }
   }
 }
-
-// ------------------------------------------------------------------------------------------------ FIR
 
 // Raw declarations on purpose: scope-based APIs (`processAllDeclarations`) include plugin-generated members,
 // and this is called while our own generator computes member names, which would recurse.
 @OptIn(SymbolInternals::class, DirectDeclarationsAccess::class)
 internal fun FirClassSymbol<*>.toClassInfo(): ClassInfo {
-  val declarations = (fir as? FirRegularClass)?.declarations.orEmpty()
+  val declarations = (fir as? FirRegularClass)
+    ?.declarations
+    .orEmpty()
     .filter { it.origin !is FirDeclarationOrigin.Plugin && it.origin !is FirDeclarationOrigin.Synthetic }
+
   return ClassInfo.create(
-    classId, classKind, isCompanion = (this as? FirRegularClassSymbol)?.isCompanion == true,
+    classId = classId,
+    kind = classKind,
+    isCompanion = (this as? FirRegularClassSymbol)?.isCompanion == true,
     isGeneric = typeParameterSymbols.isNotEmpty(),
-    declarations.filterIsInstance<FirProperty>().map { it.name.asString() },
-    declarations.filterIsInstance<FirNamedFunction>().map { it.name.asString() },
+    properties = declarations.filterIsInstance<FirProperty>().map { it.name.asString() },
+    functions = declarations.filterIsInstance<FirNamedFunction>().map { it.name.asString() },
   )
 }
 
 /** The class named [fqName] (a fully qualified name or a class id, see [ClassNames]) in this compilation, if it is an [S]. */
-internal inline fun <reified S : FirClassLikeSymbol<*>> FirSession.findClassByName(fqName: String): S? =
-  ClassNames.firstResolved(fqName) { symbolProvider.getClassLikeSymbolByClassId(ClassId.fromString(it)) as? S }
+internal inline fun <reified S : FirClassLikeSymbol<*>> FirSession.findClassByName(fqName: String): S? {
+  return ClassNames.firstResolved(fqName) { symbolProvider.getClassLikeSymbolByClassId(ClassId.fromString(it)) as? S }
+}
 
-internal fun FirSession.findClassInfo(fqName: String): ClassInfo? = findClassByName<FirRegularClassSymbol>(fqName)?.toClassInfo()
-
-// ------------------------------------------------------------------------------------------------ IR
+internal fun FirSession.findClassInfo(fqName: String): ClassInfo? {
+  return findClassByName<FirRegularClassSymbol>(fqName)?.toClassInfo()
+}
 
 internal fun IrClass.toClassInfo(): ClassInfo {
   val declarations = declarations.filter { it.isDeclaredMember() }
   return ClassInfo.create(
-    classId ?: error("Local classes are not supported: $name"), kind, isCompanion = isCompanion,
+    classId = classId ?: error("Local classes are not supported: $name"),
+    kind = kind,
+    isCompanion = isCompanion,
     isGeneric = typeParameters.isNotEmpty(),
-    declarations.filterIsInstance<IrProperty>().map { it.name.asString() },
-    declarations.filterIsInstance<IrSimpleFunction>().map { it.name.asString() },
+    properties = declarations.filterIsInstance<IrProperty>().map { it.name.asString() },
+    functions = declarations.filterIsInstance<IrSimpleFunction>().map { it.name.asString() },
   )
 }
 
 private fun IrDeclaration.isDeclaredMember(): Boolean {
-  if ((this as? IrSimpleFunction)?.isFakeOverride == true || (this as? IrProperty)?.isFakeOverride == true) return false
+  if ((this as? IrSimpleFunction)?.isFakeOverride == true || (this as? IrProperty)?.isFakeOverride == true) {
+    return false
+  }
   val origin = origin
   return origin !is IrDeclarationOrigin.GeneratedByPlugin &&
-      origin != IrDeclarationOrigin.GENERATED_DATA_CLASS_MEMBER &&
-      origin != IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER
+    origin != IrDeclarationOrigin.GENERATED_DATA_CLASS_MEMBER &&
+    origin != IrDeclarationOrigin.ENUM_CLASS_SPECIAL_MEMBER
 }
 
 /** The class named [fqName] (a fully qualified name or a class id, see [ClassNames]) in this compilation. */
-internal fun DeclarationFinder.findClassByName(fqName: String): IrClassSymbol? =
-  ClassNames.firstResolved(fqName) { findClass(ClassId.fromString(it)) }
+internal fun DeclarationFinder.findClassByName(fqName: String): IrClassSymbol? {
+  return ClassNames.firstResolved(fqName) { findClass(ClassId.fromString(it)) }
+}
 
-internal fun IrPluginContext.findClassInfo(fqName: String): ClassInfo? = finderForBuiltins().findClassByName(fqName)?.owner?.toClassInfo()
+internal fun IrPluginContext.findClassInfo(fqName: String): ClassInfo? {
+  return finderForBuiltins().findClassByName(fqName)?.owner?.toClassInfo()
+}

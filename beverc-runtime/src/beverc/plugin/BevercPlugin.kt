@@ -32,8 +32,11 @@ import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
  * ```
  * Register it from your `CompilerPluginRegistrar` with [BevercPlugin.registerExtensions].
  */
-public fun bevercPlugin(block: BevercPluginBuilder.() -> Unit): BevercPlugin =
-  BevercPluginBuilder().apply(block).build()
+public fun bevercPlugin(block: BevercPluginBuilder.() -> Unit): BevercPlugin {
+  return BevercPluginBuilder()
+    .apply(block)
+    .build()
+}
 
 public class BevercPlugin internal constructor(
   internal val memberRules: List<MemberRule>,
@@ -44,7 +47,11 @@ public class BevercPlugin internal constructor(
   internal val topLevelClassRules = memberRules.filter { it.topLevelClasses.isNotEmpty() }
   internal val topLevelPackages = buildSet {
     topLevelFunctions.mapTo(this) { it.packageFqName }
-    for (rule in topLevelClassRules) rule.topLevelClasses.mapTo(this) { it.packageFqName }
+    for (rule in topLevelClassRules){
+      rule
+        .topLevelClasses
+        .mapTo(this) { it.packageFqName }
+    }
   }
 
   internal val declarationRules = memberRules.filter { it.functions.isNotEmpty() || it.classes.isNotEmpty() }
