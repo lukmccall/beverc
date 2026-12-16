@@ -1,7 +1,7 @@
 // RUN_PIPELINE_TILL: FIR2IR
 import beverc.*
-import beverc.plugin.MembersBuilder
 import beverc.plugin.bevercPlugin
+import beverc.plugin.dsl.MembersBuilder
 import kotlin.reflect.KClass
 
 @Mirror("com.example.Named")
