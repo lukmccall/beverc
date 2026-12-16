@@ -1,8 +1,6 @@
 package beverc.plugin.fir
 
-import beverc.fir.BoundShape
 import beverc.fir.bind
-import beverc.fir.callableNames
 import beverc.fir.createCompanionObjectFromShape
 import beverc.fir.createConstructorsFromShape
 import beverc.fir.createFunctionFromShape
@@ -12,10 +10,8 @@ import beverc.fir.createNestedClassFromShape
 import beverc.fir.createPropertiesFromShape
 import beverc.fir.createTopLevelClassFromShape
 import beverc.fir.createTopLevelFunctionFromTemplate
-import beverc.fir.memberNameSet
 import beverc.plugin.BevercPlugin
 import beverc.plugin.SiblingOrigin
-import beverc.plugin.dsl.context.MemberContext
 import beverc.plugin.dsl.spec.ClassSpec
 import beverc.plugin.siblingOrigin
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -24,18 +20,15 @@ import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGener
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
-import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
-import org.jetbrains.kotlin.name.SpecialNames
 
 /**
  * Generates template functions, classes and members from shapes, and siblings in FIR.
@@ -49,26 +42,11 @@ public open class BevercDeclarationGenerator(
 
   private val rules = FirRuleIndex(session, plugin)
 
-  private fun GeneratedClass.bound(): BoundShape {
-    return spec.bind(MemberContext(session, owner))
-  }
-
-  @OptIn(SymbolInternals::class)
   override fun getNestedClassifiersNames(
     classSymbol: FirClassSymbol<*>,
     context: NestedClassGenerationContext,
   ): Set<Name> {
-    return rules.classSpecsFor(classSymbol).mapNotNullTo(LinkedHashSet()) { spec ->
-      when (spec) {
-        is ClassSpec.Nested -> spec.name
-
-        is ClassSpec.Companion -> SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT.takeIf {
-          (classSymbol as? FirRegularClassSymbol)?.companionObjectSymbol == null
-        }
-
-        is ClassSpec.TopLevel -> null
-      }
-    }
+    return rules[classSymbol].nestedClasses.keys
   }
 
   override fun generateNestedClassLikeDeclaration(
@@ -76,29 +54,12 @@ public open class BevercDeclarationGenerator(
     name: Name,
     context: NestedClassGenerationContext,
   ): FirClassLikeSymbol<*>? {
-    val specs = rules.classSpecsFor(owner)
-    val memberContext = MemberContext(session, owner)
-    specs.firstOrNull { it is ClassSpec.Nested && it.name == name }?.let { spec ->
-      return createNestedClassFromShape(
-        owner = owner,
-        name = name,
-        shape = spec.bind(memberContext),
-        key = spec.key
-      ).symbol
+    val generated = rules[owner].nestedClasses[name] ?: return null
+    return when (val spec = generated.spec) {
+      is ClassSpec.Nested -> createNestedClassFromShape(owner, name, generated.shape, spec.key).symbol
+      is ClassSpec.Companion -> createCompanionObjectFromShape(owner, generated.shape, spec.key).symbol
+      is ClassSpec.TopLevel -> null
     }
-
-    if (name == SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT) {
-      val spec = specs.firstOrNull { it is ClassSpec.Companion }
-        ?: return null
-
-      return createCompanionObjectFromShape(
-        owner,
-        spec.bind(memberContext),
-        spec.key
-      ).symbol
-    }
-
-    return null
   }
 
   override fun getTopLevelClassIds(): Set<ClassId> {
@@ -106,123 +67,97 @@ public open class BevercDeclarationGenerator(
   }
 
   override fun generateTopLevelClassLikeDeclaration(classId: ClassId): FirClassLikeSymbol<*>? {
-    val generated = rules.topLevelClasses[classId]
-      ?: return null
-
-    return createTopLevelClassFromShape(
-      classId,
-      generated.bound(),
-      generated.spec.key
-    ).symbol
+    val generated = rules.topLevelClasses[classId] ?: return null
+    return createTopLevelClassFromShape(classId, generated.shape, generated.spec.key).symbol
   }
 
   override fun getCallableNamesForClass(classSymbol: FirClassSymbol<*>, context: MemberGenerationContext): Set<Name> {
-    return buildSet {
-      addAll(rules.functionsFor(classSymbol).keys)
-      for (generated in rules.generatedClasses(classSymbol)) {
-        val shape = generated.spec.shape
-        val elements = if (generated.declaresConstructors) {
-          shape.callableNames
-        } else {
-          shape.memberNameSet
-        }
-
-        addAll(elements)
-      }
-      addAll(rules.siblingsOf(classSymbol).keys)
-    }
+    return rules[classSymbol].callableNames
   }
 
   override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
     val owner = context.owner
-    return rules
-      .generatedClasses(owner)
-      .filter { it.declaresConstructors }
-      .flatMap { generated ->
-        // Objects delegate to `Any()`.
-        val isObject = owner.classKind == ClassKind.OBJECT
+    return buildList {
+      for (generated in rules[owner].shapes) {
+        if (!generated.declaresConstructors(owner)) continue
+
         createConstructorsFromShape(
           owner = owner,
-          shape = generated.bound(),
+          shape = generated.shape,
           key = generated.spec.key,
-          generateDelegatedNoArgConstructorCall = isObject,
-        )
+          generateDelegatedNoArgConstructorCall = owner.classKind == ClassKind.OBJECT,
+        ).mapTo(this) { it.symbol }
       }
-      .map { it.symbol }
+    }
   }
 
   override fun generateProperties(callableId: CallableId, context: MemberGenerationContext?): List<FirPropertySymbol> {
-    val owner = context?.owner
-      ?: return emptyList()
-
-    return rules
-      .generatedClasses(owner)
-      .flatMap { generated ->
+    val owner = context?.owner ?: return emptyList()
+    return buildList {
+      for (generated in rules[owner].shapes) {
         createPropertiesFromShape(
           owner = owner,
-          shape = generated.bound(),
+          shape = generated.shape,
           name = callableId.callableName,
-          key = generated.spec.key
-        )
+          key = generated.spec.key,
+        ).mapTo(this) { it.symbol }
       }
-      .map { it.symbol }
+    }
   }
 
   override fun generateFunctions(
     callableId: CallableId,
     context: MemberGenerationContext?,
   ): List<FirNamedFunctionSymbol> {
-    val owner = context?.owner
-      ?: return plugin
-        .functionsById[callableId]
-        .orEmpty()
-        .map {
-          createTopLevelFunctionFromTemplate(
-            it.packageFqName,
-            it.instance,
-            it.fileName
-          ).symbol
-        }
-
+    val owner = context?.owner ?: return generateTopLevelFunctions(callableId)
     val name = callableId.callableName
-    val memberContext = MemberContext(session, owner)
+    val members = rules[owner]
 
     return buildList {
-      for (function in rules.functionsFor(owner)[name].orEmpty()) {
-        val instance = function.instance(memberContext)
-        val memberFunction = createMemberFunctionFromTemplate(
+      members.functions[name].orEmpty().mapTo(this) { function ->
+        createMemberFunctionFromTemplate(
           owner = owner,
-          instance = instance,
-          isOverride = function.isOverride
+          instance = function.instance(members.context),
+          isOverride = function.isOverride,
         ).symbol
-        add(memberFunction)
       }
 
-      for (generated in rules.generatedClasses(owner)) {
+      for (generated in members.shapes) {
         createFunctionsFromShape(
           owner = owner,
-          shape = generated.bound(),
+          shape = generated.shape,
           name = name,
-          key = generated.spec.key
+          key = generated.spec.key,
         ).mapTo(this) { it.symbol }
       }
 
-      for (match in rules.siblingsOf(owner)[name].orEmpty()) {
-        val spec = match.spec
-        val sibling = match.context
-        val shape = spec.shape.bind(spec.typeArguments(sibling))
-        val function = createFunctionFromShape(
-          owner = owner,
-          shape = shape,
-          member = spec.member,
-          key = spec.key,
-          name = name,
-          parameters = spec.parameters(sibling)
-        )
-        function.siblingOrigin = SiblingOrigin(sibling.original, spec)
-        add(function.symbol)
-      }
+      members.siblings[name].orEmpty().mapTo(this) { generateSibling(it) }
     }
+  }
+
+  private fun generateTopLevelFunctions(callableId: CallableId): List<FirNamedFunctionSymbol> {
+    return plugin.functionsById[callableId].orEmpty().map { function ->
+      createTopLevelFunctionFromTemplate(
+        packageFqName = function.packageFqName,
+        instance = function.instance,
+        containingFileName = function.fileName,
+      ).symbol
+    }
+  }
+
+  private fun generateSibling(sibling: Sibling): FirNamedFunctionSymbol {
+    val spec = sibling.spec
+    val context = sibling.context
+    val function = createFunctionFromShape(
+      owner = context.owner,
+      shape = spec.shape.bind(spec.typeArguments(context)),
+      member = spec.member,
+      key = spec.key,
+      name = sibling.name,
+      parameters = spec.parameters(context),
+    )
+    function.siblingOrigin = SiblingOrigin(context.original, spec)
+    return function.symbol
   }
 
   @ExperimentalTopLevelDeclarationsGenerationApi

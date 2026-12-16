@@ -11,7 +11,6 @@ import org.jetbrains.kotlin.fir.analysis.checkers.declaration.DeclarationChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
 import org.jetbrains.kotlin.fir.declarations.FirClass
-import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
 
@@ -38,10 +37,10 @@ private object SupertypeProblemChecker : FirClassChecker(MppCheckerKind.Common) 
 
 private object SupertypeProblemsKey : FirDeclarationDataKey()
 
-private var FirClassLikeDeclaration.supertypeProblems: List<String>?
+private var FirClass.supertypeProblems: List<String>?
   by FirDeclarationDataRegistry.data(SupertypeProblemsKey)
 
-internal fun FirClassLikeDeclaration.recordSupertypeProblems(problems: List<String>) {
+internal fun FirClass.recordSupertypeProblems(problems: List<String>) {
   if (problems.isNotEmpty()) {
     supertypeProblems = supertypeProblems.orEmpty() + problems
   }

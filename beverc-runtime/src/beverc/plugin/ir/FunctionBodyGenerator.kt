@@ -20,6 +20,8 @@ internal class FunctionBodyGenerator(
   private val plugin: BevercPlugin?,
   private val pluginContext: IrPluginContext,
 ) : IrVisitorVoid() {
+  private val hasSiblings = !plugin?.siblingRules.isNullOrEmpty()
+
   override fun visitElement(element: IrElement) {
     element.acceptChildrenVoid(this)
   }
@@ -28,11 +30,15 @@ internal class FunctionBodyGenerator(
     when (val origin = declaration.origin) {
       is IrDeclarationOrigin.GeneratedByPlugin if declaration.body == null -> {
         val key = origin.pluginKey
-        if (key is BevercTemplateKey) fillTemplate(declaration, key)
-        else if (plugin != null && plugin.siblingRules.isNotEmpty()) fillSibling(declaration)
+        if (key is BevercTemplateKey) {
+          fillTemplate(declaration, key)
+        } else if (hasSiblings) {
+          fillSibling(declaration)
+        }
       }
-      IrDeclarationOrigin.DEFINED if plugin != null && (declaration.body != null || declaration.isExternal) ->
-        replaceBodyIfRequested(plugin, declaration)
+      IrDeclarationOrigin.DEFINED if declaration.body != null || declaration.isExternal -> {
+        replaceBodyIfRequested(declaration)
+      }
     }
     super.visitSimpleFunction(declaration)
   }
@@ -51,33 +57,36 @@ internal class FunctionBodyGenerator(
   }
 
   private fun fillSibling(function: IrSimpleFunction) {
-    val origin = function.siblingOrigin ?: return
-    val body = origin.spec.body ?: return
-    if (!function.isGeneratedWith(origin.spec.key)) return
+    val spec = function.siblingOrigin?.spec ?: return
+    val body = spec.body ?: return
+    if (!function.isGeneratedWith(spec.key)) return
+
     val template = body.template(BodyContext(function, pluginContext)) ?: return
     IrTemplates.replaceBody(function, template, pluginContext)
   }
 
-  private fun replaceBodyIfRequested(plugin: BevercPlugin, function: IrSimpleFunction) {
-    val replacements = plugin.replacementsFor(function)
-    if (replacements.isEmpty()) return
+  /** Function rules take precedence. A null template lets the next matching rule supply the body. */
+  private fun replaceBodyIfRequested(function: IrSimpleFunction) {
+    val plugin = plugin ?: return
+    for (rule in plugin.functionRules) {
+      if (!rule.selector.matches(function)) continue
+      if (applyFirstReplacement(function, rule.replacements)) return
+    }
+
+    val owner = function.parent as? IrClass ?: return
+    val name = function.name.asString()
+    if (name !in plugin.replacedMemberNames) return
+    for (rule in plugin.memberRules) {
+      val replacements = rule.replacements[name] ?: continue
+      if (!rule.selector.matches(owner)) continue
+      if (applyFirstReplacement(function, replacements)) return
+    }
+  }
+
+  private fun applyFirstReplacement(function: IrSimpleFunction, replacements: List<BodyReplacementSpec>): Boolean {
     val context = BodyContext(function, pluginContext)
-    val template = replacements.firstNotNullOfOrNull { it.template(context) } ?: return
+    val template = replacements.firstNotNullOfOrNull { it.template(context) } ?: return false
     IrTemplates.replaceBody(function, template, pluginContext)
-  }
-}
-
-/** Function rules take precedence. Returning null lets the next matching rule supply the body. */
-private fun BevercPlugin.replacementsFor(function: IrSimpleFunction): List<BodyReplacementSpec> = buildList {
-  for (rule in functionRules) {
-    if (rule.selector.matches(function)) addAll(rule.replacements)
-  }
-
-  val owner = function.parent as? IrClass ?: return@buildList
-  val name = function.name.asString()
-  if (name !in replacedMemberNames) return@buildList
-  for (rule in memberRules) {
-    val replacements = rule.replacements[name] ?: continue
-    if (rule.selector.matches(owner)) addAll(replacements)
+    return true
   }
 }
