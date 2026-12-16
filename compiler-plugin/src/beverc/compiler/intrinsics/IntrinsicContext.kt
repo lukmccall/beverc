@@ -5,7 +5,6 @@ import beverc.compiler.bake.ModelBaker
 import beverc.compiler.read.CapturedModels
 import beverc.model.ModelNode
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
-import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.expressions.IrCall
@@ -23,10 +22,13 @@ internal class IntrinsicContext(
   private val baker: ModelBaker,
   val file: IrFile,
 ) {
-  /** Reports a diagnostic at [element]. */
-  fun at(element: IrElement): IrDiagnosticReporter.IrDiagnosticContext {
-    return plugin.diagnosticReporter.at(element, file)
-  }
+  /**
+   * Reports a diagnostic at [element].
+   *
+   * The return type is left to inference: it is `KtDiagnosticReporterWithContext.DiagnosticContextImpl` before
+   * Kotlin 2.4 and `IrDiagnosticReporter.IrDiagnosticContext` from 2.4 on, with the same `report` overloads.
+   */
+  fun at(element: IrElement) = plugin.diagnosticReporter.at(element, file)
 
   /** A call that constructs [model], in place of [call]. */
   fun bake(model: ModelNode, call: IrCall): IrCall {

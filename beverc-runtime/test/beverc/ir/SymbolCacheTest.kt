@@ -2,9 +2,7 @@ package beverc.ir
 
 import beverc.model.TAccessor
 import beverc.model.TCallee
-import org.jetbrains.kotlin.ir.declarations.impl.IrExternalPackageFragmentImpl
 import org.jetbrains.kotlin.ir.symbols.impl.IrClassSymbolImpl
-import org.jetbrains.kotlin.ir.symbols.impl.IrExternalPackageFragmentSymbolImpl
 import org.jetbrains.kotlin.ir.symbols.impl.IrSimpleFunctionSymbolImpl
 import org.jetbrains.kotlin.name.FqName
 import kotlin.test.Test
@@ -14,7 +12,7 @@ import kotlin.test.assertSame
 import kotlin.test.fail
 
 class SymbolCacheTest {
-  private val scope = IrExternalPackageFragmentImpl(IrExternalPackageFragmentSymbolImpl(), FqName("sample"))
+  private val scope = externalPackageFragment(FqName("sample"))
   private val cache = SymbolCache.of(scope)
 
   @Test

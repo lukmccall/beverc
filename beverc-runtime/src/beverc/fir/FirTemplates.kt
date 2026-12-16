@@ -16,10 +16,11 @@ import org.jetbrains.kotlin.fir.plugin.createTopLevelFunction
 import org.jetbrains.kotlin.fir.resolve.lookupSuperTypes
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
 import org.jetbrains.kotlin.fir.scopes.impl.declaredMemberScope
-import org.jetbrains.kotlin.fir.symbols.ConeTypeParameterLookupTag
+import org.jetbrains.kotlin.fir.scopes.impl.toConeType
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
-import org.jetbrains.kotlin.fir.types.impl.ConeTypeParameterTypeImpl
+import org.jetbrains.kotlin.fir.types.typeContext
+import org.jetbrains.kotlin.fir.types.withNullability
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
@@ -174,7 +175,9 @@ private class TemplateTypes(
         .getOrNull(parameter.index)
         ?.symbol
         ?: error("Template '${template.name}' references unknown type parameter #${parameter.index}")
-      ConeTypeParameterTypeImpl(ConeTypeParameterLookupTag(symbol), parameter.isNullable)
+      // Built through `toConeType()`: the lookup tag and type constructors this used to call
+      // directly changed shape in Kotlin 2.5.0, while this helper exists on every supported release.
+      symbol.toConeType().withNullability(parameter.isNullable, session.typeContext)
     }.cone(type)
   }
 }

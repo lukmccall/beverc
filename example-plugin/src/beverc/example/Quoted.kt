@@ -41,6 +41,7 @@ import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.createExpressionBody
+import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.resolveFakeOverride
@@ -136,7 +137,10 @@ private fun IrClassContext.overrideKind() {
 
 private fun IrClassContext.fillBuild(build: IrSimpleFunction) {
   val string = typeRef(pluginContext.irBuiltIns.stringType)
-  build.body = DeclarationIrBuilder(pluginContext, build.symbol).irBlockBody {
+  // Synthetic offsets, as on the IR the templates materialize: from Kotlin 2.5.0 the JVM backend folds adjacent string
+  // constants into one, taking its start from the first and its end from the last, and IR validation rejects a
+  // constant whose offsets mix SYNTHETIC_OFFSET and UNDEFINED_OFFSET (the builder's default).
+  build.body = DeclarationIrBuilder(pluginContext, build.symbol, SYNTHETIC_OFFSET, SYNTHETIC_OFFSET).irBlockBody {
     val log = scope.createTemporaryVariable(
       irString("start"),
       nameHint = "log",

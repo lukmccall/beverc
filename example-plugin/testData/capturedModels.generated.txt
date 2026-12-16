@@ -306,17 +306,17 @@ template { self: This, @Splice sibling: FunctionRef ->
 
 // FILE: beverc/example/Quoted.kt
 
-// Quoted.kt:87: lambdaTemplate
+// Quoted.kt:88: lambdaTemplate
 template {
   "initial"
 }
 
-// Quoted.kt:94: lambdaTemplate
+// Quoted.kt:95: lambdaTemplate
 template {
   7
 }
 
-// Quoted.kt:100: lambdaTemplate
+// Quoted.kt:101: lambdaTemplate
 template { self: This, @Splice labelRef: FieldRef, @Splice counterRef: FieldRef ->
   val before: String = self.fieldGet(labelRef)
   self.fieldSet(labelRef, "changed")
@@ -324,27 +324,27 @@ template { self: This, @Splice labelRef: FieldRef, @Splice counterRef: FieldRef 
   "${before}->${self.fieldGet(labelRef)} counter=${fieldGet(counterRef)}"
 }
 
-// Quoted.kt:118: lambdaTemplate
+// Quoted.kt:119: lambdaTemplate
 template { n: Int ->
   n * 10
 }
 
-// Quoted.kt:122: lambdaTemplate
+// Quoted.kt:123: lambdaTemplate
 template { self: This, @Splice timesRef: FunctionRef ->
   "times=${self.callRef(timesRef, 4)}"
 }
 
-// Quoted.kt:134: lambdaTemplate
+// Quoted.kt:135: lambdaTemplate
 template {
   "realized"
 }
 
-// Quoted.kt:154: lambdaTemplate
+// Quoted.kt:158: lambdaTemplate
 template { @Splice logRef: ExprRef, @Splice suffix: String ->
   refSet(logRef, refGet(logRef) + suffix)
 }
 
-// Quoted.kt:159: lambdaTemplate
+// Quoted.kt:163: lambdaTemplate
 template { self: This, @Splice steps: ExprListRef, @Splice logRef: ExprRef, @Splice numbers: ExprListRef, @Splice greeting: ExprRef, @Splice string: TypeRef ->
   listRun(steps)
   refSet(logRef, refGet(logRef) + " sum=" + listOf<Int>(*listSpread(numbers)).sum())
@@ -354,7 +354,7 @@ template { self: This, @Splice steps: ExprListRef, @Splice logRef: ExprRef, @Spl
   refSet(logRef, refGet(logRef) + " " + self.callMember("echo", value.coerce(string)))
 }
 
-// Quoted.kt:174: lambdaTemplate
+// Quoted.kt:178: lambdaTemplate
 template { self: This, @Splice string: TypeRef ->
   self.setMember("hits", 5)
   self.callMember("orDefault", null) + " " + self.callMember("typeName", typeArgs(string)) + " " + newInstance("test.Holder", typeArgs(string), "v").getMember("value")

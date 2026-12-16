@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFunctionReference
 import org.jetbrains.kotlin.ir.expressions.IrRichFunctionReference
+import org.jetbrains.kotlin.ir.util.transformInPlace
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 
@@ -31,11 +32,14 @@ internal class IntrinsicLowering(private val context: IntrinsicContext) : IrElem
 
   override fun visitRichFunctionReference(expression: IrRichFunctionReference): IrExpression {
     val target = expression.reflectionTargetSymbol?.owner as? IrSimpleFunction
-    if (target != null) {
-      Intrinsic.of(target)
-        ?.checkReference(expression, target, context)
-    }
+    val intrinsic = target?.let { Intrinsic.of(it) }
+      ?: return super.visitRichFunctionReference(expression)
 
-    return super.visitRichFunctionReference(expression)
+    intrinsic.checkReference(expression, target, context)
+
+    // The invoke function of the reference calls the intrinsic (Kotlin 2.5.0 builds rich references right away):
+    // that call stands for the reference already reported, so it is not lowered as a call of its own.
+    expression.boundValues.transformInPlace(this, null)
+    return expression
   }
 }

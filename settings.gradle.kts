@@ -11,6 +11,15 @@ dependencyResolutionManagement {
   repositories {
     mavenCentral()
   }
+  versionCatalogs {
+    create("libs") {
+      // Everything here links against compiler internals, so it is built and tested once per
+      // supported Kotlin release (see gradle/kotlin-versions.txt): `-PkotlinVersion=<version>` swaps
+      // the Kotlin the whole build uses. Without it the catalog's own `kotlin` (the oldest supported
+      // release) applies.
+      providers.gradleProperty("kotlinVersion").orNull?.let { version("kotlin", it) }
+    }
+  }
 }
 
 rootProject.name = "beverc"
