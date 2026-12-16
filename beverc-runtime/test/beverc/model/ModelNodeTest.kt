@@ -142,14 +142,6 @@ class ModelNodeTest {
   }
 
   @Test
-  fun `version 1 models fail before resolving their old class names`() {
-    // GetValue(Receiver) as baked by a version 1 compiler plugin.
-    val chunk = "\u0002\u0003\u000fUFyqs%HfuWbmvf\u0013UWbmvfSfg%Sfdfjwfs\u0008\u0001\u0002\u0008\u0002\u0001"
-    val error = assertFailsWith<IllegalStateException> { decodeModel(chunk) }
-    assertContains(error.message.orEmpty(), "format version 1, this runtime reads version 2")
-  }
-
-  @Test
   fun `a decoded symbol is shared, not copied`() {
     val loop = TLoopSymbol("outer")
     val node = TExpr.Loop(loop, isDoWhile = false, TExpr.GetObject("kotlin/Unit", unit), TExpr.Break(loop), null)
@@ -172,11 +164,13 @@ class ModelNodeTest {
   }
 
   @Test
-  fun `a model of another format fails to decode`() {
-    val chunks = encodeModel(TExpr.GetValue(TValueRef.Receiver)).toMutableList()
-    chunks[0] = "\u00ff" + chunks[0].drop(1) // Version 254.
-    val error = assertFailsWith<IllegalStateException> { decodeModel(*chunks.toTypedArray()) }
-    assertTrue("format version 254" in error.message!!, error.message)
+  fun `older and newer formats fail before any fields are read`() {
+    for (version in listOf(1, 2, 254)) {
+      // The first byte is the version, shifted by one when packed into a JVM string.
+      val chunk = (version + 1).toChar().toString()
+      val error = assertFailsWith<IllegalStateException> { decodeModel(chunk) }
+      assertContains(error.message.orEmpty(), "format version $version, this runtime reads version 3")
+    }
   }
 
   @Test

@@ -64,9 +64,20 @@ public class FunctionTemplate(
   }
 
   /** Returns a copy with [values] bound to splice parameters (merged with already bound ones). */
-  public fun bindSplices(values: Map<String, Any?>): FunctionTemplate = FunctionTemplate(
-    name, visibility, isOperator, isInfix, typeParameters, receiverType, parameters, returnType, body, isLambda,
-  ).also { it.boundSplices = boundSplices + values }
+  public fun bindSplices(values: Map<String, Any?>): FunctionTemplate {
+    return FunctionTemplate(
+      name = name,
+      visibility = visibility,
+      isOperator = isOperator,
+      isInfix = isInfix,
+      typeParameters = typeParameters,
+      receiverType = receiverType,
+      parameters = parameters,
+      returnType = returnType,
+      body = body,
+      isLambda = isLambda,
+    ).also { it.boundSplices = boundSplices + values }
+  }
 
   /**
    * Binds values for the [spliceParameters] and (optionally) renames the generated function.
@@ -88,21 +99,13 @@ public class FunctionTemplate(
   override fun toString(): String = "FunctionTemplate($name)"
 }
 
-/** A template together with the values of its splice parameters: everything needed to generate a declaration. */
-public class TemplateInstance internal constructor(
-  public val template: FunctionTemplate,
-  public val name: String,
-  public val splices: Map<String, Any?>,
-) {
-  override fun toString(): String = "TemplateInstance($name from ${template.name}, splices=$splices)"
-}
-
 private fun checkSpliceValue(parameter: TParameter, value: Any?) {
   val type = parameter.type
   if (value == null) {
     require(type.isNullable) { "Splice '${parameter.name}' is not nullable, but null was provided" }
     return
   }
+
   val classId = (type as? TType.Class)?.classId
   val ok = when (classId) {
     "beverc/FunctionRef" -> value is beverc.FunctionRef
@@ -121,6 +124,7 @@ private fun checkSpliceValue(parameter: TParameter, value: Any?) {
     "kotlin/Double" -> value is Double
     else -> false
   }
+
   require(ok) {
     "Splice '${parameter.name}' of type $classId cannot be bound to ${value::class.qualifiedName} value '$value'"
   }

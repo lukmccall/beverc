@@ -15,10 +15,15 @@ public object ClassNames {
     val segments = fqName.split('.')
     return (segments.size - 1 downTo 0)
       .map { packageSize ->
-        segments
+        val packageName = segments
           .take(packageSize)
-          .joinToString("/") + "/" + segments.drop(packageSize)
+          .joinToString("/")
+
+        val className = segments
+          .drop(packageSize)
           .joinToString(".")
+
+        "$packageName/$className"
       }
       .map { it.removePrefix("/") }
   }

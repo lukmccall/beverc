@@ -3,7 +3,13 @@ package beverc.model
 import beverc.BevercInternalApi
 import beverc.internal.decodeModel
 import beverc.internal.encodeModel
+import beverc.internal.serialization.BevercFormat
 import beverc.model.expr.TExpr
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.PairSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -35,22 +41,26 @@ class ModelCodecTest {
 
   @Test
   fun `a list of non-null expressions rejects a null element`() {
-    val chunk = encodeModel(TExpr.TypeArguments(emptyList())).single()
-    // Replace the empty list's size with 1 followed by NULL. A packed byte is stored as its value plus one.
-    val malformed = chunk.dropLast(1) + "\u0002\u0001"
-    val error = assertFailsWith<IllegalStateException> { decodeModel(malformed) }
-    assertContains(error.message.orEmpty(), "expected a node")
+    val expression = TExpr.serializer()
+    val bytes = BevercFormat.encodeToByteArray(ListSerializer(expression.nullable), listOf(null))
+    assertFailsWith<SerializationException> {
+      BevercFormat.decodeFromByteArray(ListSerializer(expression), bytes)
+    }
+  }
+
+  // A concrete node starts with a signed field count or a reference to a symbol.
+  private fun invalidLoopSymbol(header: Int): String {
+    val bytes = BevercFormat.encodeToByteArray(Int.serializer(), header)
+    val error = assertFailsWith<SerializationException> {
+      BevercFormat.decodeFromByteArray(TLoopSymbol.serializer(), bytes)
+    }
+    return error.message.orEmpty()
   }
 
   @Test
   fun `decoding rejects missing and extra fields`() {
-    // The last two bytes are the field count and the null label. Each byte is stored as its value plus one.
-    val chunk = encodeModel(TLoopSymbol(null)).single()
     for (count in listOf(0, 2)) {
-      val malformed = chunk.dropLast(2) + (count + 1).toChar() + chunk.last()
-      val error = assertFailsWith<IllegalStateException> { decodeModel(malformed) }
-      assertContains(error.message.orEmpty(), "TLoopSymbol")
-      assertContains(error.message.orEmpty(), "$count fields")
+      assertContains(invalidLoopSymbol(count), "TLoopSymbol has $count fields, expected 1")
     }
   }
 
@@ -63,9 +73,27 @@ class ModelCodecTest {
 
   @Test
   fun `a symbol reference must follow its definition`() {
-    // Version 2 with an empty string table and a reference to symbol 0.
-    val error = assertFailsWith<IllegalStateException> { decodeModel("\u0003\u0001\u000a\u0001") }
-    assertContains(error.message.orEmpty(), "unknown symbol index 0")
+    assertContains(invalidLoopSymbol(-1), "unknown symbol index 0")
+  }
+
+  @Test
+  fun `a reference cannot change the type of a symbol`() {
+    val x = TValueSymbol("x")
+    val value = TValueSymbol.serializer()
+    val bytes = BevercFormat.encodeToByteArray(PairSerializer(value, value), x to x)
+    val error = assertFailsWith<SerializationException> {
+      BevercFormat.decodeFromByteArray(PairSerializer(value, TLoopSymbol.serializer()), bytes)
+    }
+    assertContains(error.message.orEmpty(), "expected beverc.model.TLoopSymbol, got beverc.model.TValueSymbol")
+  }
+
+  @Test
+  fun `references preserve identity across multi-byte symbol indexes`() {
+    val symbols = List(130) { TValueSymbol("x$it") }
+    val reads = (symbols + symbols.reversed()).map { TExpr.GetValue(it) }
+    val decoded = roundTrip(TExpr.Block(reads, TType.This(false), null, false)) as TExpr.Block
+    val refs = decoded.statements.map { (it as TExpr.GetValue).ref }
+    for (i in symbols.indices) assertSame(refs[i], refs[refs.lastIndex - i])
   }
 
   @Test

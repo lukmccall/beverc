@@ -19,5 +19,11 @@ import beverc.model.FunctionTemplate
 public fun bindLambdaTemplate(captured: Array<Any?>, template: FunctionTemplate): FunctionTemplate {
   val splices = template.spliceParameters
   require(splices.size == captured.size) { "beverc: expected ${splices.size} captured values, got ${captured.size}" }
-  return template.bindSplices(splices.map { it.name }.zip(captured).toMap())
+
+  val splicesMap = splices
+    .map { it.name }
+    .zip(captured)
+    .toMap()
+
+  return template.bindSplices(splicesMap)
 }

@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * A node in a template or class shape captured by the compiler plugin.
- * The baked format stores the fully qualified class name and the fields in declaration order.
+ * The baked format stores fields in declaration order. Polymorphic values include the concrete type name.
  */
 @Serializable
 public sealed interface ModelNode

@@ -9,8 +9,9 @@ private const val MAX_CHUNK_BYTES = 65535
 
 /** Encodes [model] as string constants for the compiler plugin to embed in a call to [decodeModel]. */
 @BevercInternalApi
-public fun encodeModel(model: ModelNode): List<String> =
-  chunks(BevercFormat.encodeToByteArray(ModelNode.serializer(), model))
+public fun encodeModel(model: ModelNode): List<String> {
+  return chunks(BevercFormat.encodeToByteArray(ModelNode.serializer(), model))
+}
 
 /** Reconstructs a template or shape from the constants the compiler plugin embedded. */
 @BevercInternalApi
@@ -33,7 +34,12 @@ private fun chunks(bytes: ByteArray): List<String> {
   for (byte in bytes) {
     val char = ((byte.toInt() + 1) and 0xFF).toChar()
     // Modified UTF-8 stores the chars 1..127 in one byte, 0 and 128..255 in two.
-    val charSize = if (char in '\u0001'..'\u007f') 1 else 2
+    val charSize = if (char in '\u0001'..'\u007f') {
+      1
+    } else {
+      2
+    }
+
     if (size + charSize > MAX_CHUNK_BYTES) {
       chunks += chunk.toString()
       chunk.setLength(0)

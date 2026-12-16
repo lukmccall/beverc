@@ -12,9 +12,12 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 
+/** A version byte, a table of UTF-8 strings in first-use order, then the model with strings stored as indexes. */
+internal const val VERSION = 1
+
 /** Each operation owns its string table and symbol identities. */
 internal object BevercFormat : BinaryFormat {
-  // The sealed ModelNode hierarchy stops at the abstract ExpressionNode in the parent package.
+
   @OptIn(ExperimentalSerializationApi::class)
   override val serializersModule = SerializersModule {
     polymorphic(ModelNode::class) {
