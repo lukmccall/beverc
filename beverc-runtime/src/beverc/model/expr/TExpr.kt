@@ -1,8 +1,10 @@
 package beverc.model.expr
 
 import beverc.model.ExpressionNode
+import kotlinx.serialization.Serializable
 
 /** Expressions and statements of a template body. The `origin` fields store IR statement origins by debug name. */
+@Serializable
 public sealed class TExpr : ExpressionNode() {
   public typealias Const = ExprConst
   public typealias GetValue = ExprGetValue

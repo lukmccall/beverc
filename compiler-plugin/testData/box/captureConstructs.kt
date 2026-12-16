@@ -1,11 +1,10 @@
 // Captures a template that uses many language constructs; captureConstructs.generated.txt shows the model.
 import beverc.*
 import beverc.model.FunctionTemplate
-import beverc.model.ModelNode
-import beverc.model.ModelWriter
 import beverc.model.TAccessor
 import beverc.model.TCallee
 import beverc.model.TType
+import beverc.model.expr.TExpr
 
 @Template
 fun <T : Comparable<T>> This.kitchenSink(
@@ -58,7 +57,10 @@ fun box(): String {
   if (t.typeParameters.single().bounds.size != 1) return "Fail: bounds"
 
   // The dump leaves out callable signatures: check the references to the standard library here.
-  val callables = callables(t)
+  val body = t.body ?: return "Fail: no body"
+  val callables = body.statements.filterIsInstance<TExpr.Variable>().mapNotNull { variable ->
+    (variable.initializer as? TExpr.Call)?.callee as? TCallee.Callable
+  }
   val buildString = callables.any {
     it.packageFqName == "kotlin.text" && it.className == null && it.name == "buildString" && it.accessor == TAccessor.FUNCTION
   }
@@ -68,26 +70,4 @@ fun box(): String {
   }
   if (!sorted) return "Fail: no sorted in $callables"
   return "OK"
-}
-
-/** Every callable that [model] calls. */
-private fun callables(model: ModelNode): List<TCallee.Callable> {
-  val found = mutableListOf<TCallee.Callable>()
-  val visitor = object : ModelWriter {
-    override fun write(value: ModelNode?) {
-      if (value is TCallee.Callable) found += value
-      value?.write(this)
-    }
-
-    override fun writeList(values: List<ModelNode?>) {
-      for (value in values) write(value)
-    }
-
-    override fun write(value: Boolean) {}
-    override fun write(value: Int) {}
-    override fun write(value: String?) {}
-    override fun write(value: Enum<*>) {}
-  }
-  visitor.write(model)
-  return found
 }

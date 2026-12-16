@@ -9,9 +9,12 @@ Write Kotlin K2 compiler plugins in plain Kotlin: `@Shape` classes describe the 
 // build.gradle.kts of your compiler plugin
 dependencies {
     kotlinCompilerPluginClasspathMain(project(":compiler-plugin"))  // or apply :gradle-plugin
-    implementation(project(":beverc-runtime"))                       // shade it into the published plugin jar
+    implementation(project(":beverc-runtime"))
 }
 ```
+
+When publishing a standalone plugin jar, shade both `beverc-runtime` and its transitive dependency
+`kotlinx-serialization-core` into the jar.
 
 ```kotlin
 class MyRegistrar : CompilerPluginRegistrar() {

@@ -1,5 +1,6 @@
 plugins {
   alias(libs.plugins.kotlin.jvm)
+  alias(libs.plugins.kotlin.serialization)
 }
 
 sourceSets {
@@ -12,6 +13,8 @@ sourceSets {
 }
 
 dependencies {
+  api(libs.kotlinx.serialization.core)
+
   // The FIR/IR materializers run inside the compiler of the *target* compilation,
   // so the compiler is provided by the environment.
   compileOnly(libs.kotlin.compiler)

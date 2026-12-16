@@ -4,12 +4,15 @@
 package beverc.model
 
 import beverc.model.expr.TExpr
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * A captured `@Template` function or template lambda. The compiler plugin reads its signature and body
  * from Kotlin IR and embeds the model in the plugin's bytecode. Symbolic references let another
  * compilation reconstruct the signature in FIR and the body in IR.
  */
+@Serializable
 public class FunctionTemplate(
   public val name: String,
   public val visibility: TVisibility,
@@ -27,45 +30,20 @@ public class FunctionTemplate(
    */
   public val isLambda: Boolean = false,
 ) : ModelNode {
-  override fun write(writer: ModelWriter) {
-    writer.write(name)
-    writer.write(visibility)
-    writer.write(isOperator)
-    writer.write(isInfix)
-    writer.writeList(typeParameters)
-    writer.write(receiverType)
-    writer.writeList(parameters)
-    writer.write(returnType)
-    writer.write(body)
-    writer.write(isLambda)
-  }
-
-  public companion object CREATOR : ModelCreator<FunctionTemplate> {
-    override fun read(reader: ModelReader): FunctionTemplate = FunctionTemplate(
-      name = reader.read(),
-      visibility = reader.read(),
-      isOperator = reader.read(),
-      isInfix = reader.read(),
-      typeParameters = reader.readList(),
-      receiverType = reader.read(),
-      parameters = reader.readList(),
-      returnType = reader.read(),
-      body = reader.read(),
-      isLambda = reader.read(),
-    )
-  }
-
   /**
    * Splice values bound when the template was created: the values a template lambda captured. Bound at run time, so
-   * not a part of the model ([write]).
+   * excluded from the serialized model.
    */
+  @Transient
   public var boundSplices: Map<String, Any?> = emptyMap()
     private set
 
   /** Parameters that become parameters of the generated function. */
+  @Transient
   public val regularParameters: List<TParameter> = parameters.filter { !it.isSplice }
 
   /** Compile-time parameters which must be provided on instantiation. */
+  @Transient
   public val spliceParameters: List<TParameter> = parameters.filter { it.isSplice }
 
   /** Whether the template must be generated as a member (it has a [TType.This] receiver). */

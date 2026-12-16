@@ -1,10 +1,13 @@
 package beverc.model
 
 import beverc.model.expr.TExpr
+import kotlinx.serialization.Serializable
 
+@Serializable
 public enum class TConstKind { NULL, BOOLEAN, CHAR, BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, STRING }
 
 /** Operations represented by [TExpr.Dynamic]. */
+@Serializable
 public enum class TDynamicOp {
   /** `receiver.name` */
   GET_MEMBER,
@@ -62,7 +65,9 @@ public enum class TDynamicOp {
 }
 
 /** Facts about the target function available through [TExpr.TargetInfo]. */
+@Serializable
 public enum class TTargetInfo { NAME, PARAMETER_COUNT, HAS_ANNOTATION }
 
 /** Facts about a parameter available through [TExpr.ParameterInfo] in an unrolled block. */
+@Serializable
 public enum class TParameterInfo { NAME, INDEX, VALUE, HAS_ANNOTATION, IS_SUBTYPE_OF }
