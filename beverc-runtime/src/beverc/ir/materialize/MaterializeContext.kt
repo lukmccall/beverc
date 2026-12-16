@@ -34,25 +34,36 @@ internal class MaterializeContext(
   instance: TemplateInstance,
 ) {
   val template = instance.template
+
   val targetFunction = target as? IrFunction
+
   val ownerClass = target as? IrClass ?: (target as? IrDeclaration)?.parentClassOrNull
+
   val regularParameters = targetFunction?.parameters.orEmpty().filter { it.kind == IrParameterKind.Regular }
 
   val builtIns = context.irBuiltIns
   val factory = context.irFactory
   val finder = context.finderForBuiltins()
+
   val symbols = SymbolCache.of(target)
+
   val typeSystem by lazy { IrTypeSystemContextImpl(builtIns) }
 
   private val description =
     "${if (template.isLambda) "template lambda" else "template '${template.name}'"} to '${instance.name}'"
 
-  fun fail(message: String): Nothing = throw BevercTemplateException("beverc: cannot apply $description: $message")
+  fun fail(message: String): Nothing {
+    throw BevercTemplateException("beverc: cannot apply $description: $message")
+  }
 
-  fun requireFunction(): IrFunction = targetFunction
-    ?: fail("this template uses the parameters or the name of a function, but is applied outside of one")
+  fun requireFunction(): IrFunction {
+    return targetFunction
+      ?: fail("this template uses the parameters or the name of a function, but is applied outside of one")
+  }
 
-  fun origin(name: String?): IrStatementOrigin? = name?.let(::IrStatementOriginImpl)
+  fun origin(name: String?): IrStatementOrigin? {
+    return name?.let(::IrStatementOriginImpl)
+  }
 
   class Splice(val parameter: TParameter, val value: Any?)
 
@@ -61,13 +72,16 @@ internal class MaterializeContext(
   }
 
   fun splice(expression: TExpr): Splice? {
-    val symbol = (expression as? TExpr.GetValue)?.ref as? TValueSymbol ?: return null
+    val symbol = (expression as? TExpr.GetValue)?.ref as? TValueSymbol
+      ?: return null
+
     return splices[symbol]
   }
 
   /** Resolve a handle captured by the template lambda. */
   inline fun <reified H : Any> spliceOf(expression: TExpr, handle: String): H =
-    splice(expression)?.value as? H
+    splice(expression)
+      ?.value as? H
       ?: fail("a $handle must be created in the plugin (beverc.ir) and captured by the template lambda")
 
   private class Scope(val parent: IrDeclarationParent, val outer: Scope? = null) {
@@ -78,7 +92,9 @@ internal class MaterializeContext(
   }
 
   private var scope = Scope(target)
-  val parent get() = scope.parent
+
+  val parent
+    get() = scope.parent
 
   /** Only a lambda changes the parent of newly created local declarations. */
   fun <T> inScope(parent: IrDeclarationParent = this.parent, block: () -> T): T {
@@ -105,33 +121,44 @@ internal class MaterializeContext(
     scope.values[ref] = declaration
   }
 
-  fun value(ref: TValueRef): IrValueDeclaration = find { it.values[ref] } ?: when (ref) {
-    TValueRef.Receiver -> fail("receiver is not available")
-    is TValueSymbol -> fail("value '${ref.name}' is not available here")
+  fun value(ref: TValueRef): IrValueDeclaration {
+    return find { it.values[ref] }
+      ?: when (ref) {
+        TValueRef.Receiver -> fail("receiver is not available")
+        is TValueSymbol -> fail("value '${ref.name}' is not available here")
+      }
   }
 
   fun declareLoop(symbol: TLoopSymbol, loop: IrLoop) {
     scope.loops[symbol] = loop
   }
 
-  fun loop(symbol: TLoopSymbol): IrLoop = find { it.loops[symbol] } ?: fail("loop '${symbol.label}' is not available")
+  fun loop(symbol: TLoopSymbol): IrLoop {
+    return find { it.loops[symbol] }
+      ?: fail("loop '${symbol.label}' is not available")
+  }
 
   fun declareReturnTarget(target: TReturnTarget, symbol: IrReturnTargetSymbol) {
     scope.returnTargets[target] = symbol
   }
 
-  fun returnTarget(target: TReturnTarget): IrReturnTargetSymbol =
-    find { it.returnTargets[target] } ?: fail("return target $target is not available")
+  fun returnTarget(target: TReturnTarget): IrReturnTargetSymbol {
+    return find { it.returnTargets[target] } ?: fail("return target $target is not available")
+  }
 
   /** Give each unrolled iteration its own binding for the template parameter. */
-  fun <T> mapTargetParameters(parameter: TValueSymbol, block: () -> T): List<T> =
-    regularParameters.mapIndexed { index, target ->
-      inScope {
-        scope.targetParameters[parameter] = index to target
-        block()
+  fun <T> mapTargetParameters(parameter: TValueSymbol, block: () -> T): List<T> {
+    return regularParameters
+      .mapIndexed { index, target ->
+        inScope {
+          scope.targetParameters[parameter] = index to target
+          block()
+        }
       }
-    }
+  }
 
-  fun targetParameter(parameter: TValueSymbol): Pair<Int, IrValueParameter> = find { it.targetParameters[parameter] }
-    ?: fail("a TemplateParameter is used outside of its forEachParameter / mapParameters block")
+  fun targetParameter(parameter: TValueSymbol): Pair<Int, IrValueParameter> {
+    return find { it.targetParameters[parameter] }
+      ?: fail("a TemplateParameter is used outside of its forEachParameter / mapParameters block")
+  }
 }

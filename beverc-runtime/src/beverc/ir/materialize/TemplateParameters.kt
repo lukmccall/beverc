@@ -24,17 +24,27 @@ internal fun MaterializeContext.bindParameters(
     val function = targetFunction
     function?.dispatchReceiverParameter
       ?: function?.parameters?.firstOrNull { it.kind == IrParameterKind.ExtensionReceiver }
-  } else null
+  } else {
+    null
+  }
 
-  if (bodyOf != null) validateSignature(bodyOf, receiver)
+  if (bodyOf != null) {
+    validateSignature(bodyOf, receiver)
+  }
   receiver?.let { declare(TValueRef.Receiver, it) }
 
-  val targets = if (template.isLambda) lambdaTargets() else regularParameters
+  val targets = if (template.isLambda) {
+    lambdaTargets()
+  } else {
+    regularParameters
+  }
   val bindings = template.regularParameters.zip(targets)
   for ((parameter, target) in bindings) {
     declare(parameter.symbol, target)
   }
-  if (bodyOf != null && template.isLambda) validateLambdaTypes(bodyOf, bindings)
+  if (bodyOf != null && template.isLambda) {
+    validateLambdaTypes(bodyOf, bindings)
+  }
   return bindings
 }
 

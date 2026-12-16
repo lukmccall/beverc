@@ -19,9 +19,11 @@ import org.jetbrains.kotlin.ir.types.isUnit
 import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
 import org.jetbrains.kotlin.ir.util.constructedClass
 
-internal fun MaterializeContext.materializeBody() = when (val target = requireFunction()) {
-  is IrSimpleFunction -> materializeFunctionBody(target)
-  is IrConstructor -> materializeConstructorBody(target)
+internal fun MaterializeContext.materializeBody() {
+  when (val target = requireFunction()) {
+    is IrSimpleFunction -> materializeFunctionBody(target)
+    is IrConstructor -> materializeConstructorBody(target)
+  }
 }
 
 /** Fills a function body and any default arguments in the same scope. */
@@ -43,9 +45,20 @@ private fun MaterializeContext.materializeFunctionBody(function: IrSimpleFunctio
 /** The body as an expression. A `Unit` lambda such as `{ -> x.set(y) }` ends in its last statement. */
 internal fun MaterializeContext.materializeExpression(): IrExpression {
   val statements = quoteBody()
-  val result = statements.lastOrNull() as? IrExpression ?: fail("an expression template must end with a value")
-  if (statements.size == 1) return result
-  return IrBlockImpl(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, result.type, null, statements)
+  val result = statements
+    .lastOrNull() as? IrExpression
+    ?: fail("an expression template must end with a value")
+  if (statements.size == 1) {
+    return result
+  }
+
+  return IrBlockImpl(
+    startOffset = SYNTHETIC_OFFSET,
+    endOffset = SYNTHETIC_OFFSET,
+    type = result.type,
+    origin = null,
+    statements = statements
+  )
 }
 
 /** The body as statements (a trailing `Unit` value is dropped). */
