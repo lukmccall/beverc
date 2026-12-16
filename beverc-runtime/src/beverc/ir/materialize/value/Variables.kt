@@ -3,8 +3,8 @@ package beverc.ir.materialize.value
 import beverc.ir.materialize.MaterializeContext
 import beverc.ir.materialize.expr
 import beverc.ir.materialize.type
-import beverc.model.TExpr
 import beverc.model.TType
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.builders.declarations.buildVariable
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrVariable

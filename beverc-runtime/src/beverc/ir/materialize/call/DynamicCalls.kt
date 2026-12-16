@@ -8,8 +8,8 @@ import beverc.ir.materialize.namedClass
 import beverc.ir.materialize.type
 import beverc.ir.materialize.value.constantString
 import beverc.model.TDynamicOp
-import beverc.model.TExpr
 import beverc.model.TType
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction

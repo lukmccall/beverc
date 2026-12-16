@@ -5,9 +5,9 @@ import beverc.ir.materialize.expr
 import beverc.ir.materialize.namedClass
 import beverc.ir.materialize.statement
 import beverc.ir.materialize.value.constantString
-import beverc.model.TExpr
 import beverc.model.TParameterInfo
 import beverc.model.TTargetInfo
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.impl.IrBlockImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrConstImpl

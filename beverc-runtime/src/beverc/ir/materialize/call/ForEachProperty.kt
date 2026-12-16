@@ -3,7 +3,7 @@ package beverc.ir.materialize.call
 import beverc.ir.materialize.MaterializeContext
 import beverc.ir.materialize.expr
 import beverc.ir.materialize.statement
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.declarations.buildVariable
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin

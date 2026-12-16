@@ -2,11 +2,10 @@ package beverc.internal
 
 import beverc.BevercInternalApi
 import beverc.model.ModelNode
+import beverc.model.ModelReader
 import beverc.model.ModelSymbol
 import beverc.model.ModelWriter
 import java.io.ByteArrayOutputStream
-import java.lang.reflect.InvocationTargetException
-import java.lang.reflect.Modifier
 import java.util.IdentityHashMap
 
 /*
@@ -14,10 +13,8 @@ import java.util.IdentityHashMap
  * generates a call of [decodeModel] with the encoded model as string constants, so a model of any size costs one small
  * method.
  *
- * The format describes itself: a node is its class name and its fields, which are the arguments of the class's primary
- * constructor, in order ([ModelNode.write]). The decoder calls that constructor. A model encoded with another
- * `beverc-runtime` version fails to decode with a message that names the class that does not fit. All model classes and
- * enums are in the `beverc.model` package, so a class name is its binary name without that package: `TExpr$Call`.
+ * A node stores its [modelName] and the ordered fields from [ModelNode.write]. The decoder looks up the
+ * corresponding creator in [modelCreators] and checks that it consumes exactly those fields.
  *
  *   model   := VERSION strings value
  *   strings := count (length utf8-bytes)*          each distinct string once: class names, enum entries, values
@@ -34,9 +31,6 @@ import java.util.IdentityHashMap
  */
 
 private const val VERSION = 1
-
-/** The package of all model classes and enums, which the encoded class names leave out. */
-private val MODEL_PACKAGE = ModelNode::class.java.packageName + "."
 
 private const val NULL = 0
 private const val FALSE = 1
@@ -56,7 +50,7 @@ private const val MAX_CHUNK_BYTES = 65535
 @BevercInternalApi
 public fun encodeModel(model: ModelNode): List<String> {
   val encoder = Encoder()
-  model.write(encoder)
+  encoder.write(model)
   return chunks(encoder.bytes())
 }
 
@@ -70,64 +64,92 @@ public fun decodeModel(vararg chunks: String): ModelNode {
   return value as? ModelNode ?: mismatch("the model is a ${value?.javaClass?.name}, not a model node")
 }
 
-private class Encoder : ModelWriter<Unit> {
+/** Counts only the immediate fields of a node. Its children have their own headers. */
+private class FieldCounter : ModelWriter {
+  var count = 0
+    private set
+
+  override fun write(value: Boolean) { count++ }
+  override fun write(value: Int) { count++ }
+  override fun write(value: String?) { count++ }
+  override fun write(value: Enum<*>) { count++ }
+  override fun write(value: ModelNode?) { count++ }
+  override fun writeList(values: List<ModelNode?>) { count++ }
+}
+
+private class Encoder : ModelWriter {
   private val body = ByteArrayOutputStream()
   private val strings = LinkedHashMap<String, Int>()
   private val symbols = IdentityHashMap<ModelSymbol, Int>()
+  private val headers = HashMap<Class<*>, NodeHeader>()
 
-  override fun node(node: ModelNode, tag: String, vararg fields: Any?) {
-    if (node is ModelSymbol) {
-      val index = symbols[node]
+  private class NodeHeader(val nameIndex: Int, val fieldCount: Int)
+
+  // Version 1 needs the count before the fields. Each type writes a fixed set of fields, including nulls.
+  private fun header(node: ModelNode): NodeHeader = headers.getOrPut(node.javaClass) {
+    val name = modelName(node.javaClass)
+    check(name in modelCreators) { "No registered model creator for $name" }
+    val counter = FieldCounter()
+    node.write(counter)
+    NodeHeader(string(name), counter.count)
+  }
+
+  override fun write(value: ModelNode?) {
+    if (value == null) {
+      body.write(NULL)
+      return
+    }
+    if (value is ModelSymbol) {
+      val index = symbols[value]
       if (index != null) {
         body.write(SYMBOL_REF)
         body.varint(index)
         return
       }
-      symbols[node] = symbols.size
+      symbols[value] = symbols.size
       body.write(SYMBOL)
     } else {
       body.write(NODE)
     }
-    body.varint(string(className(node.javaClass)))
-    body.varint(fields.size)
-    fields.forEach(::field)
+    val header = header(value)
+    body.varint(header.nameIndex)
+    body.varint(header.fieldCount)
+    value.write(this)
   }
 
-  private fun field(value: Any?) {
-    when (value) {
-      null -> body.write(NULL)
-      is Boolean -> body.write(if (value) TRUE else FALSE)
-      is Int -> {
-        body.write(INT)
-        body.varint((value shl 1) xor (value shr 31))
-      }
-      is String -> {
-        body.write(STRING)
-        body.varint(string(value))
-      }
-      is Enum<*> -> {
-        body.write(ENUM)
-        body.varint(string(className(value.declaringJavaClass)))
-        body.varint(string(value.name))
-      }
-      is List<*> -> {
-        body.write(LIST)
-        body.varint(value.size)
-        value.forEach(::field)
-      }
-      is ModelNode -> value.write(this)
-      else -> error("Not a model field: ${value.javaClass.name}")
+  override fun writeList(values: List<ModelNode?>) {
+    body.write(LIST)
+    body.varint(values.size)
+    for (value in values) write(value)
+  }
+
+  override fun write(value: Boolean) {
+    body.write(if (value) TRUE else FALSE)
+  }
+
+  override fun write(value: Int) {
+    body.write(INT)
+    body.varint((value shl 1) xor (value shr 31))
+  }
+
+  override fun write(value: String?) {
+    if (value == null) {
+      body.write(NULL)
+      return
     }
+    body.write(STRING)
+    body.varint(string(value))
+  }
+
+  override fun write(value: Enum<*>) {
+    val name = modelName(value.declaringJavaClass)
+    check(name in modelEnums) { "Unregistered model enum $name" }
+    body.write(ENUM)
+    body.varint(string(name))
+    body.varint(string(value.name))
   }
 
   private fun string(value: String): Int = strings.getOrPut(value) { strings.size }
-
-  /** The name of [type], a model class or enum, without [MODEL_PACKAGE]. */
-  private fun className(type: Class<*>): String {
-    val name = type.name
-    check(name.startsWith(MODEL_PACKAGE)) { "Not a model class: $name" }
-    return name.substring(MODEL_PACKAGE.length)
-  }
 
   fun bytes(): ByteArray {
     val out = ByteArrayOutputStream()
@@ -156,7 +178,7 @@ private class Encoder : ModelWriter<Unit> {
 private class Decoder(private val bytes: ByteArray) {
   private var position = 0
   private val strings: Array<String>
-  private val symbols = ArrayList<Any?>()
+  private val symbols = ArrayList<ModelSymbol?>()
 
   init {
     val version = byte()
@@ -187,42 +209,47 @@ private class Decoder(private val bytes: ByteArray) {
         // Reserved before the fields are read, so the symbol indexes follow the encoder's.
         val index = symbols.size
         symbols += null
-        node().also { symbols[index] = it }
+        val symbol = node() as? ModelSymbol ?: mismatch("expected a model symbol at index $index")
+        symbols[index] = symbol
+        symbol
       }
-      SYMBOL_REF -> symbols[varint()]
+      SYMBOL_REF -> {
+        val index = varint()
+        symbols.getOrNull(index) ?: mismatch("unknown symbol index $index")
+      }
       else -> mismatch("unknown value kind $kind")
     }
   }
 
-  private fun node(): Any {
-    val type = modelClass(string())
-    val fields = arrayOfNulls<Any?>(varint())
-    for (i in fields.indices) {
-      fields[i] = value()
+  private fun node(): ModelNode {
+    val name = string()
+    val creator = modelCreators[name] ?: mismatch("no creator for $name")
+    val count = varint()
+    val reader = NodeFields(name, count)
+    val node = try {
+      creator.read(reader)
+    } catch (e: IllegalArgumentException) {
+      mismatch("invalid field ${reader.position} of $name: ${e.message}")
     }
-    return NODE_FACTORIES.get(type)(fields)
+    if (reader.position != count) mismatch("$name read ${reader.position} of $count fields")
+    return node
   }
 
-  private fun modelClass(name: String): Class<*> {
-    val type = loadClass(name)
-    if (!ModelNode::class.java.isAssignableFrom(type)) mismatch("${type.name} is not a model node")
-    return type
+  /** Each nested node has its own field count, even though all nodes share the byte stream. */
+  private inner class NodeFields(val name: String, val count: Int) : ModelReader() {
+    var position = 0
+      private set
+
+    override fun readValue(): Any? {
+      if (position >= count) mismatch("$name tried to read past its $count fields")
+      position++
+      return value()
+    }
   }
 
   private fun enumEntry(className: String, name: String): Enum<*> {
-    val type = loadClass(className)
-    if (!type.isEnum) mismatch("${type.name} is not a model enum")
-    return type.enumConstants.firstOrNull { (it as Enum<*>).name == name } as Enum<*>?
-      ?: mismatch("${type.name} has no entry $name")
-  }
-
-  /** The model class or enum [name], a name without [MODEL_PACKAGE]. */
-  private fun loadClass(name: String): Class<*> {
-    return try {
-      Class.forName(MODEL_PACKAGE + name, false, ModelNode::class.java.classLoader)
-    } catch (_: ClassNotFoundException) {
-      mismatch("there is no class $MODEL_PACKAGE$name")
-    }
+    val entries = modelEnums[className] ?: mismatch("unknown model enum $className")
+    return entries.firstOrNull { it.name == name } ?: mismatch("$className has no entry $name")
   }
 
   private fun string(): String = strings[varint()]
@@ -240,34 +267,6 @@ private class Decoder(private val bytes: ByteArray) {
       result = result or ((byte and 0x7F) shl shift)
       if (byte and 0x80 == 0) return result
       shift += 7
-    }
-  }
-}
-
-/** How each model class is created from its fields: its object, or its primary constructor. */
-private val NODE_FACTORIES = object : ClassValue<(Array<Any?>) -> Any>() {
-  override fun computeValue(type: Class<*>): (Array<Any?>) -> Any {
-    val instance = type.fields.firstOrNull { it.name == "INSTANCE" && Modifier.isStatic(it.modifiers) }
-    if (instance != null) {
-      val value = instance.get(null)
-      return { fields ->
-        if (fields.isNotEmpty()) mismatch("${type.name} is an object, but the model gives it ${fields.size} fields")
-        value
-      }
-    }
-
-    // Kotlin's constructor for default arguments is synthetic.
-    val constructors = type.constructors.filter { !it.isSynthetic }
-    return { fields ->
-      val constructor = constructors.singleOrNull { it.parameterCount == fields.size }
-        ?: mismatch("${type.name} has no constructor of ${fields.size} parameters")
-      try {
-        constructor.newInstance(*fields)
-      } catch (e: IllegalArgumentException) {
-        mismatch("the fields of ${type.name} do not fit its constructor: ${e.message}")
-      } catch (e: InvocationTargetException) {
-        mismatch("the fields of ${type.name} do not fit its constructor: ${e.targetException}")
-      }
     }
   }
 }

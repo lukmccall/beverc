@@ -2,13 +2,13 @@ package beverc.ir.materialize
 
 import beverc.ir.BevercTemplateException
 import beverc.ir.SymbolCache
-import beverc.model.TExpr
 import beverc.model.TLoopSymbol
 import beverc.model.TParameter
 import beverc.model.TReturnTarget
 import beverc.model.TValueRef
 import beverc.model.TValueSymbol
 import beverc.model.TemplateInstance
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration

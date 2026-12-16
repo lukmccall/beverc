@@ -5,7 +5,7 @@ import beverc.ir.materialize.classSymbol
 import beverc.ir.materialize.expr
 import beverc.ir.materialize.isStaticUpcast
 import beverc.ir.materialize.type
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrProperty

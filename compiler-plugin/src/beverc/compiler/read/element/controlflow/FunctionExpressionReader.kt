@@ -3,8 +3,8 @@ package beverc.compiler.read.element.controlflow
 import beverc.compiler.read.element.ElementReader
 import beverc.compiler.read.element.ReadContext
 import beverc.compiler.read.fail
-import beverc.model.TExpr
 import beverc.model.TReturnTarget
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression

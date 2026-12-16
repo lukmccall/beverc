@@ -6,13 +6,13 @@ import beverc.compiler.read.element.ElementReader
 import beverc.compiler.read.element.ReadContext
 import beverc.compiler.read.type.TypeContext
 import beverc.model.FunctionTemplate
-import beverc.model.TExpr
 import beverc.model.TParameter
 import beverc.model.TReturnTarget
 import beverc.model.TType
 import beverc.model.TValueRef
 import beverc.model.TValueSymbol
 import beverc.model.TVisibility
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction

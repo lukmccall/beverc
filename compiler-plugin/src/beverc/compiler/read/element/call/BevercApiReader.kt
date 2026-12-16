@@ -2,7 +2,7 @@ package beverc.compiler.read.element.call
 
 import beverc.compiler.isBevercApi
 import beverc.compiler.read.element.ReadContext
-import beverc.model.*
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.*
 

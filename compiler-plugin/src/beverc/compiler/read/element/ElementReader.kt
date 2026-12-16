@@ -25,7 +25,7 @@ import beverc.compiler.read.element.value.TypeOperatorCallReader
 import beverc.compiler.read.element.value.VarargReader
 import beverc.compiler.read.element.value.VariableReader
 import beverc.compiler.read.fail
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrFunction

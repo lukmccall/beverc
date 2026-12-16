@@ -3,6 +3,7 @@ package beverc.model
 import beverc.BevercInternalApi
 import beverc.internal.decodeModel
 import beverc.internal.encodeModel
+import beverc.model.expr.TExpr
 import java.util.IdentityHashMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -113,58 +114,52 @@ class ModelNodeTest {
   }
 
   /**
-   * Rebuilds a node from what it writes, with the primary constructor of its class: what the baked code does. Each
-   * [ModelSymbol] is rebuilt once, so the declaration and the uses of a symbol share the new one.
+   * Reproduces the original version 1 decoder for compatibility tests. Invoking the primary constructor
+   * independently of [ModelCreator] catches changes to the field order even if both read and write change.
    */
-  private class Rebuild : ModelWriter<Any> {
-    private val symbols = IdentityHashMap<ModelSymbol, Any>()
+  private class Rebuild {
+    private val symbols = IdentityHashMap<ModelSymbol, ModelNode>()
 
-    override fun node(node: ModelNode, tag: String, vararg fields: Any?): Any {
-      if (fields.isEmpty() && node.javaClass.fields.any { it.name == "INSTANCE" }) return node
-      if (node is ModelSymbol) return symbols.getOrPut(node) { construct(node, fields) }
-      return construct(node, fields)
+    fun rebuild(node: ModelNode): ModelNode {
+      if (node is ModelSymbol) return symbols.getOrPut(node) { construct(node) }
+      return construct(node)
     }
 
-    private fun construct(node: ModelNode, fields: Array<out Any?>): Any {
+    private fun construct(node: ModelNode): ModelNode {
+      val fields = node.recordedFields()
+      if (fields.isEmpty() && node.javaClass.fields.any { it.name == "INSTANCE" }) return node
       val arguments = fields.map(::field).toTypedArray()
       val constructor = node.javaClass.constructors
         .singleOrNull { !it.isSynthetic && it.parameterCount == arguments.size }
         ?: error("${node.javaClass.name} has no constructor of ${arguments.size} parameters: `write` misses a field")
-      return constructor.newInstance(*arguments)
+      return constructor.newInstance(*arguments) as ModelNode
     }
 
     private fun field(value: Any?): Any? = when (value) {
-      is ModelNode -> value.write(this)
+      is ModelNode -> rebuild(value)
       is List<*> -> value.map(::field)
       else -> value
     }
   }
 
-  /**
-   * What a node writes, as nested lists: `[tag, field, ...]`. A [ModelSymbol] gets a number in the order of first
-   * appearance, `value#1`, so equal structures also share the same symbols.
-   */
-  private class Structure : ModelWriter<Any> {
-    private val numbers = IdentityHashMap<ModelSymbol, Int>()
-
-    override fun node(node: ModelNode, tag: String, vararg fields: Any?): Any {
-      val head = if (node is ModelSymbol) "$tag#${numbers.getOrPut(node) { numbers.size + 1 }}" else tag
-      return listOf(head) + fields.map(::field)
-    }
-
-    private fun field(value: Any?): Any? = when (value) {
-      is ModelNode -> value.write(this)
+  /** Compare node types, ordered fields and symbol sharing independently of the binary codec. */
+  private fun structure(node: ModelNode): Any? {
+    val numbers = IdentityHashMap<ModelSymbol, Int>()
+    fun field(value: Any?): Any? = when (value) {
+      is ModelNode -> {
+        val symbol = if (value is ModelSymbol) numbers.getOrPut(value) { numbers.size } else null
+        listOf(value.javaClass, symbol) + value.recordedFields().map(::field)
+      }
       is List<*> -> value.map(::field)
       else -> value
     }
+    return field(node)
   }
-
-  private fun structure(node: ModelNode): Any = node.write(Structure())
 
   @Test
   fun `each node writes its constructor arguments in order`() {
     for (node in listOf(template(expressions), shape) + expressions) {
-      val rebuilt = node.write(Rebuild()) as ModelNode
+      val rebuilt = Rebuild().rebuild(node)
       assertEquals(node.javaClass, rebuilt.javaClass)
       assertEquals(structure(node), structure(rebuilt), "rebuilt ${node.javaClass.simpleName}")
     }
@@ -175,12 +170,9 @@ class ModelNodeTest {
     val loop = TLoopSymbol("outer")
     val unit = TExpr.GetObject("kotlin/Unit", unit)
     val node = TExpr.Loop(loop, isDoWhile = false, unit, TExpr.Break(loop), null)
-    val rebuilt = node.write(Rebuild()) as TExpr.Loop
+    val rebuilt = Rebuild().rebuild(node) as TExpr.Loop
     assertSame(rebuilt.symbol, (rebuilt.body as TExpr.Break).loop)
-    val label = listOf("label#1", "outer")
-    val unitType = listOf("class", "kotlin/Unit", emptyList<Any>(), false)
-    val expected = listOf("loop", label, false, listOf("object", "kotlin/Unit", unitType), listOf("break", label), null)
-    assertEquals(expected, structure(node))
+    assertEquals(listOf(loop, false, unit, TExpr.Break(loop), null), node.recordedFields())
   }
 
   @Test
@@ -190,6 +182,15 @@ class ModelNodeTest {
       assertEquals(node.javaClass, decoded.javaClass)
       assertEquals(structure(node), structure(decoded), "decoded ${node.javaClass.simpleName}")
     }
+  }
+
+  @Test
+  fun `expressions keep the encoding of templates baked before the TExpr split`() {
+    val node = TExpr.GetValue(TValueRef.Receiver)
+    // The string constant emitted by the compiler plugin when GetValue was a nested class.
+    val chunk = "\u0002\u0003\u000fUFyqs%HfuWbmvf\u0013UWbmvfSfg%Sfdfjwfs\u0008\u0001\u0002\u0008\u0002\u0001"
+    assertEquals(node, decodeModel(chunk))
+    assertEquals(listOf(chunk), encodeModel(node))
   }
 
   @Test

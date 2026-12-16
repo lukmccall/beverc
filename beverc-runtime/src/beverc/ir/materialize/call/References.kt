@@ -5,7 +5,7 @@ import beverc.ir.IrExprRef
 import beverc.ir.IrFieldRef
 import beverc.ir.materialize.MaterializeContext
 import beverc.ir.materialize.expr
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetValue

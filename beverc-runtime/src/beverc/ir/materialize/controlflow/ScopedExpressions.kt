@@ -5,7 +5,7 @@ import beverc.ir.materialize.expr
 import beverc.ir.materialize.statement
 import beverc.ir.materialize.type
 import beverc.ir.materialize.value.materializeVariable
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.builders.declarations.buildFun
 import org.jetbrains.kotlin.ir.builders.declarations.buildValueParameter

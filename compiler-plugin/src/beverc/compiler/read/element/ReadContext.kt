@@ -3,12 +3,12 @@ package beverc.compiler.read.element
 import beverc.compiler.read.element.ElementReader.Companion.readElement
 import beverc.compiler.read.fail
 import beverc.compiler.read.type.TypeContext
-import beverc.model.TExpr
 import beverc.model.TLoopSymbol
 import beverc.model.TReturnTarget
 import beverc.model.TType
 import beverc.model.TValueRef
 import beverc.model.TValueSymbol
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.declarations.IrClass

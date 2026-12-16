@@ -6,8 +6,8 @@ import beverc.ir.materialize.expr
 import beverc.ir.materialize.type
 import beverc.ir.materialize.value.constantString
 import beverc.model.TDynamicOp
-import beverc.model.TExpr
 import beverc.model.TType
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter

@@ -4,7 +4,7 @@ import beverc.ir.materialize.MaterializeContext
 import beverc.ir.materialize.expr
 import beverc.ir.materialize.type
 import beverc.model.TConstKind
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation

@@ -73,18 +73,21 @@ fun box(): String {
 /** Every callable that [model] calls. */
 private fun callables(model: ModelNode): List<TCallee.Callable> {
   val found = mutableListOf<TCallee.Callable>()
-  model.write(object : ModelWriter<Unit> {
-    override fun node(node: ModelNode, tag: String, vararg fields: Any?) {
-      if (node is TCallee.Callable) found += node
-      fields.forEach(::field)
+  val visitor = object : ModelWriter {
+    override fun write(value: ModelNode?) {
+      if (value is TCallee.Callable) found += value
+      value?.write(this)
     }
 
-    private fun field(value: Any?) {
-      when (value) {
-        is ModelNode -> value.write(this)
-        is List<*> -> value.forEach(::field)
-      }
+    override fun writeList(values: List<ModelNode?>) {
+      for (value in values) write(value)
     }
-  })
+
+    override fun write(value: Boolean) {}
+    override fun write(value: Int) {}
+    override fun write(value: String?) {}
+    override fun write(value: Enum<*>) {}
+  }
+  visitor.write(model)
   return found
 }

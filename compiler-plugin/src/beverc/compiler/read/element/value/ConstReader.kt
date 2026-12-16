@@ -3,7 +3,7 @@ package beverc.compiler.read.element.value
 import beverc.compiler.read.element.ElementReader
 import beverc.compiler.read.element.ReadContext
 import beverc.model.TConstKind
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrConstKind
 

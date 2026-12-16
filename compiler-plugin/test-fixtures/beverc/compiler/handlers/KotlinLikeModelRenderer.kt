@@ -7,7 +7,6 @@ import beverc.model.TAccessor
 import beverc.model.TCallee
 import beverc.model.TClassKind
 import beverc.model.TConstKind
-import beverc.model.TExpr
 import beverc.model.TModality
 import beverc.model.TParameter
 import beverc.model.TParameterInfo
@@ -21,6 +20,7 @@ import beverc.model.TValueSymbol
 import java.util.IdentityHashMap
 import beverc.model.TVariance
 import beverc.model.TVisibility
+import beverc.model.expr.TExpr
 
 /**
  * Renders captured models as Kotlin-like source, in the style of the IR `dumpKotlinLike` dumps: a template as the

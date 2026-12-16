@@ -1,8 +1,8 @@
 package beverc.ir.materialize
 
 import beverc.ir.materialize.controlflow.tidy
-import beverc.model.TExpr
 import beverc.model.TReturnTarget
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.declarations.IrConstructor

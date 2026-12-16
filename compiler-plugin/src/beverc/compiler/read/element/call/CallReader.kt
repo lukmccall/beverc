@@ -9,7 +9,7 @@ import beverc.compiler.read.fail
 import beverc.ir.IrSignatures
 import beverc.model.TAccessor
 import beverc.model.TCallee
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass

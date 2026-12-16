@@ -3,7 +3,7 @@ package beverc.ir.materialize
 import beverc.ir.materialize.call.*
 import beverc.ir.materialize.controlflow.*
 import beverc.ir.materialize.value.*
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.impl.IrBreakImpl

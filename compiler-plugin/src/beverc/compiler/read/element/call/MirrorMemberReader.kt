@@ -5,7 +5,7 @@ import beverc.compiler.mirrorTarget
 import beverc.compiler.read.element.ReadContext
 import beverc.compiler.read.fail
 import beverc.model.TDynamicOp
-import beverc.model.TExpr
+import beverc.model.expr.TExpr
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
