@@ -3,21 +3,11 @@ package beverc.plugin.fir
 import beverc.fir.bind
 import beverc.fir.supertypesOf
 import beverc.plugin.BevercPlugin
-import beverc.plugin.BevercRuntimeErrors
 import beverc.plugin.dsl.context.MemberContext
 import beverc.plugin.dsl.spec.SupertypeSpec
 import beverc.plugin.selection.findClassByName
-import org.jetbrains.kotlin.KtRealSourceElementKind
 import org.jetbrains.kotlin.descriptors.ClassKind
-import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
-import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
-import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
-import org.jetbrains.kotlin.fir.analysis.checkers.declaration.DeclarationCheckers
-import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
-import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
-import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
 import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
@@ -28,7 +18,6 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.classId
-import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.renderReadable
 import org.jetbrains.kotlin.name.StandardClassIds
 
@@ -42,8 +31,12 @@ public open class BevercSupertypeGenerator(
   private val plugin: BevercPlugin,
 ) : FirSupertypeGenerationExtension(session) {
   override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean {
-    val owner = declaration.symbol as? FirClassSymbol<*> ?: return false
-    return plugin.supertypeSpecsFor(session, owner).isNotEmpty()
+    val owner = declaration.symbol as? FirClassSymbol<*>
+      ?: return false
+
+    return plugin
+      .supertypeSpecsFor(session, owner)
+      .isNotEmpty()
   }
 
   override fun computeAdditionalSupertypes(
@@ -51,44 +44,29 @@ public open class BevercSupertypeGenerator(
     resolvedSupertypes: List<FirResolvedTypeRef>,
     typeResolver: TypeResolveService,
   ): List<ConeKotlinType> {
-    val owner = classLikeDeclaration.symbol as? FirClassSymbol<*> ?: return emptyList()
-    return additionalSupertypes(plugin, owner, resolvedSupertypes.map { it.coneType }).types
-  }
-}
-
-/**
- * Reports, on the selected class, the `supertypes(...)` rules of [plugin] that [BevercSupertypeGenerator] could not
- * apply. Registered with it by [BevercPlugin.registerExtensions]; a plugin with its own `FirExtensionRegistrar`
- * registers both (and `registerDiagnosticContainers(BevercRuntimeErrors)`).
- */
-public open class BevercSupertypeChecker(
-  session: FirSession,
-  private val plugin: BevercPlugin,
-) : FirAdditionalCheckersExtension(session) {
-  override val declarationCheckers: DeclarationCheckers = object : DeclarationCheckers() {
-    override val classCheckers: Set<FirClassChecker> = setOf(Checker())
-  }
-
-  private inner class Checker : FirClassChecker(MppCheckerKind.Common) {
-    context(context: CheckerContext, reporter: DiagnosticReporter)
-    override fun check(declaration: FirClass) {
-      // Supertypes added by plugins have no source: these are the ones the user wrote.
-      val declared = declaration.superTypeRefs.filter { it.source?.kind is KtRealSourceElementKind }.map { it.coneType }
-      for (problem in additionalSupertypes(plugin, declaration.symbol, declared).problems) {
-        reporter.reportOn(declaration.source, BevercRuntimeErrors.SUPERTYPE_NOT_APPLICABLE, problem, context)
-      }
-    }
+    val owner = classLikeDeclaration.symbol as? FirClassSymbol<*>
+      ?: return emptyList()
+    return additionalSupertypes(
+      plugin = plugin,
+      owner = owner,
+      declared = resolvedSupertypes.map { it.coneType }
+    ).types
   }
 }
 
 private fun BevercPlugin.supertypeSpecsFor(session: FirSession, owner: FirClassSymbol<*>): List<SupertypeSpec> =
-  if (owner.isPluginGenerated) emptyList()
-  else supertypeRules.filter { it.selector.matches(session, owner) }.flatMap { it.supertypes }
+  if (owner.isPluginGenerated) {
+    emptyList()
+  } else {
+    supertypeRules
+      .filter { it.selector.matches(session, owner) }
+      .flatMap { it.supertypes }
+  }
 
 /** The generator and checker share the same resolution so they agree on which types can be added. */
-private class AdditionalSupertypes(val types: List<ConeKotlinType>, val problems: List<String>)
+public class AdditionalSupertypes(public val types: List<ConeKotlinType>, public val problems: List<String>)
 
-private fun FirExtension.additionalSupertypes(
+internal fun FirExtension.additionalSupertypes(
   plugin: BevercPlugin,
   owner: FirClassSymbol<*>,
   declared: List<ConeKotlinType>,

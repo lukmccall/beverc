@@ -11,7 +11,10 @@ import org.jetbrains.kotlin.fir.types.constructStarProjectedType
 import org.jetbrains.kotlin.name.ClassId
 
 /** Information about the class a member is being generated into (FIR phase). */
-public class MemberContext internal constructor(public val session: FirSession, public val owner: FirClassSymbol<*>) {
+public class MemberContext internal constructor(
+  public val session: FirSession,
+  public val owner: FirClassSymbol<*>
+) {
   public val classId: ClassId
     get() = owner.classId
 
