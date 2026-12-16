@@ -23,7 +23,9 @@ internal class SupertypeCollector(
 
   fun addNamed(spec: SupertypeSpec.Named) {
     val name = spec.fqName
-    val symbol = context.session.findClassByName<FirRegularClassSymbol>(name)
+    val symbol = context
+      .session
+      .findClassByName<FirRegularClassSymbol>(name)
     if (symbol == null) {
       problems += "supertypes(\"$name\"): class $name is not available in this compilation"
       return

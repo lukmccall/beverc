@@ -26,13 +26,18 @@ public open class BevercSupertypeGenerator(
   plugin: BevercPlugin,
 ) : FirSupertypeGenerationExtension(session) {
   // FIR asks whether to transform a class before asking for its supertypes.
-  private val specsByOwner = session.firCachesFactory.createCache { owner: FirClassSymbol<*> ->
-    if (owner.isPluginGenerated) return@createCache emptyList()
+  private val specsByOwner = session
+    .firCachesFactory
+    .createCache { owner: FirClassSymbol<*> ->
+      if (owner.isPluginGenerated) {
+        return@createCache emptyList()
+      }
 
-    plugin.supertypeRules
-      .filter { it.selector.matches(session, owner) }
-      .flatMap { it.supertypes }
-  }
+      plugin
+        .supertypeRules
+        .filter { it.selector.matches(session, owner) }
+        .flatMap { it.supertypes }
+    }
 
   override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean {
     return declaration is FirClass && specsByOwner.getValue(declaration.symbol).isNotEmpty()
@@ -43,7 +48,9 @@ public open class BevercSupertypeGenerator(
     resolvedSupertypes: List<FirResolvedTypeRef>,
     typeResolver: TypeResolveService,
   ): List<ConeKotlinType> {
-    if (classLikeDeclaration !is FirClass) return emptyList()
+    if (classLikeDeclaration !is FirClass) {
+      return emptyList()
+    }
 
     val owner = classLikeDeclaration.symbol
     val context = MemberContext(session, owner)

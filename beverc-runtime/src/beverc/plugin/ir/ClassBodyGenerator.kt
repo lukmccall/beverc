@@ -31,15 +31,21 @@ internal class ClassBodyGenerator(
   private val selected = mutableListOf<Pair<MemberRule, IrClass>>()
 
   fun generateBodies(module: IrModuleFragment) {
-    if (rules.isEmpty()) return
+    if (rules.isEmpty()) {
+      return
+    }
 
     // Collect all matches before a body or an IR block can modify the module.
     module.acceptChildrenVoid(this)
     for ((rule, owner) in selected) {
-      if (rule.classes.isEmpty()) continue
+      if (rule.classes.isEmpty()) {
+        continue
+      }
+
       val context = IrClassContext(owner, pluginContext)
       for (spec in rule.classes) {
-        val generated = context.findGeneratedClass(spec) ?: continue
+        val generated = context.findGeneratedClass(spec)
+          ?: continue
         context.fillMembers(generated, spec)
       }
     }
@@ -47,9 +53,14 @@ internal class ClassBodyGenerator(
 
   fun runIrBlocks() {
     for ((rule, owner) in selected) {
-      if (rule.irBlocks.isEmpty()) continue
+      if (rule.irBlocks.isEmpty()) {
+        continue
+      }
+
       val context = IrClassContext(owner, pluginContext)
-      for (block in rule.irBlocks) block(context)
+      for (block in rule.irBlocks) {
+        block(context)
+      }
     }
   }
 
@@ -61,11 +72,15 @@ internal class ClassBodyGenerator(
     if (needsTopLevelClasses && declaration.parent is IrFile) {
       declaration.classId?.let { topLevelClasses[it] = declaration }
     }
+
     if (declaration.origin !is IrDeclarationOrigin.GeneratedByPlugin) {
       for (rule in rules) {
-        if (rule.selector.matches(declaration)) selected += rule to declaration
+        if (rule.selector.matches(declaration)) {
+          selected += rule to declaration
+        }
       }
     }
+
     super.visitClass(declaration)
   }
 
@@ -73,6 +88,7 @@ internal class ClassBodyGenerator(
     return when (spec) {
       is ClassSpec.Nested -> owner.declarations.asSequence().filterIsInstance<IrClass>()
         .firstOrNull { it.name == spec.name && it.isGeneratedWith(spec.key) }
+
       is ClassSpec.Companion -> companion
       is ClassSpec.TopLevel -> topLevelClasses[spec.classId(classInfo)]
     }
@@ -86,14 +102,21 @@ internal class ClassBodyGenerator(
         is IrConstructor -> if (member.body == null) {
           IrTemplates.constructorBody(member, spec.constructorBody?.invoke(this), pluginContext)
         }
+
         is IrProperty -> {
-          val initializer = spec.propertyInitializers[member.name.asString()] ?: continue
+          val initializer = spec.propertyInitializers[member.name.asString()]
+            ?: continue
+
           IrDeclarations.initializeProperty(member, initializer(), pluginContext)
         }
+
         is IrSimpleFunction -> {
-          val body = spec.functionBodies[member.name.asString()] ?: continue
+          val body = spec.functionBodies[member.name.asString()]
+            ?: continue
+
           IrTemplates.replaceBody(member, body(), pluginContext)
         }
+
         else -> Unit
       }
     }

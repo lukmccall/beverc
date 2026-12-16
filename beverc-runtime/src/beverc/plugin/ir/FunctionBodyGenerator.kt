@@ -36,7 +36,8 @@ internal class FunctionBodyGenerator(
           fillSibling(declaration)
         }
       }
-      IrDeclarationOrigin.DEFINED if declaration.body != null || declaration.isExternal -> {
+
+      IrDeclarationOrigin.DEFINED if (declaration.body != null || declaration.isExternal) -> {
         replaceBodyIfRequested(declaration)
       }
     }
@@ -50,43 +51,73 @@ internal class FunctionBodyGenerator(
           "${(function.parent as? IrClass)?.name}; check its name and signature"
       )
     }
-    // Generated members have no source. Report failures on the class they were generated into.
+
     IrTemplates.reportingFailures(function, pluginContext) {
       IrTemplates.generateBody(function, key.instance, pluginContext)
     }
   }
 
   private fun fillSibling(function: IrSimpleFunction) {
-    val spec = function.siblingOrigin?.spec ?: return
-    val body = spec.body ?: return
-    if (!function.isGeneratedWith(spec.key)) return
+    val spec = function.siblingOrigin?.spec
+      ?: return
 
-    val template = body.template(BodyContext(function, pluginContext)) ?: return
+    val body = spec.body
+      ?: return
+
+    if (!function.isGeneratedWith(spec.key)) {
+      return
+    }
+
+    val template = body.template(BodyContext(function, pluginContext))
+      ?: return
+
     IrTemplates.replaceBody(function, template, pluginContext)
   }
 
   /** Function rules take precedence. A null template lets the next matching rule supply the body. */
   private fun replaceBodyIfRequested(function: IrSimpleFunction) {
-    val plugin = plugin ?: return
+    val plugin = plugin
+      ?: return
+
     for (rule in plugin.functionRules) {
-      if (!rule.selector.matches(function)) continue
-      if (applyFirstReplacement(function, rule.replacements)) return
+      if (!rule.selector.matches(function)) {
+        continue
+      }
+
+      if (applyFirstReplacement(function, rule.replacements)) {
+        return
+      }
     }
 
-    val owner = function.parent as? IrClass ?: return
+    val owner = function.parent as? IrClass
+      ?: return
+
     val name = function.name.asString()
-    if (name !in plugin.replacedMemberNames) return
+    if (name !in plugin.replacedMemberNames) {
+      return
+    }
+
     for (rule in plugin.memberRules) {
-      val replacements = rule.replacements[name] ?: continue
-      if (!rule.selector.matches(owner)) continue
-      if (applyFirstReplacement(function, replacements)) return
+      val replacements = rule.replacements[name]
+        ?: continue
+
+      if (!rule.selector.matches(owner)) {
+        continue
+      }
+
+      if (applyFirstReplacement(function, replacements)) {
+        return
+      }
     }
   }
 
   private fun applyFirstReplacement(function: IrSimpleFunction, replacements: List<BodyReplacementSpec>): Boolean {
     val context = BodyContext(function, pluginContext)
-    val template = replacements.firstNotNullOfOrNull { it.template(context) } ?: return false
+    val template = replacements.firstNotNullOfOrNull { it.template(context) }
+      ?: return false
+
     IrTemplates.replaceBody(function, template, pluginContext)
+
     return true
   }
 }

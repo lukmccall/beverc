@@ -47,7 +47,10 @@ import org.jetbrains.kotlin.name.SpecialNames
  */
 
 /** A [ClassShape] with its type parameters bound to the types of one generated class. */
-public class BoundShape internal constructor(public val shape: ClassShape, public val typeArguments: List<ConeKotlinType>)
+public class BoundShape internal constructor(
+  public val shape: ClassShape,
+  public val typeArguments: List<ConeKotlinType>
+)
 
 /**
  * A parameter the plugin computes for one generated declaration, inserted where the shape declares
@@ -72,12 +75,15 @@ internal fun ClassShape.bind(typeArguments: List<ConeKotlinType>): BoundShape {
 }
 
 /** Names of the shape's members, in declaration order. */
-public val ClassShape.memberNameSet: Set<Name> get() = memberNames.mapTo(LinkedHashSet(), Name::identifier)
+public val ClassShape.memberNameSet: Set<Name>
+  get() = memberNames.mapTo(LinkedHashSet(), Name::identifier)
 
 /** Names for `getCallableNamesForClass`: `<init>` when the shape declares constructors, then the members. */
 public val ClassShape.callableNames: Set<Name>
   get() = buildSet {
-    if (constructors.isNotEmpty()) add(SpecialNames.INIT)
+    if (constructors.isNotEmpty()) {
+      add(SpecialNames.INIT)
+    }
     addAll(memberNameSet)
   }
 
@@ -90,7 +96,14 @@ public fun FirExtension.createNestedClassFromShape(
   config: ClassBuildingContext.() -> Unit = {},
 ): FirRegularClass {
   val supertypes = supertypesOf(shape)
-  return createNestedClass(owner, name, key, shape.shape.kind.toFir()) { configureClass(shape, supertypes, config) }
+  return createNestedClass(
+    owner = owner,
+    name = name,
+    key = key,
+    classKind = shape.shape.kind.toFir()
+  ) {
+    configureClass(shape, supertypes, config)
+  }
 }
 
 /** Creates the top-level class [classId] (kind, visibility, modality and supertypes from the shape). */
@@ -102,7 +115,13 @@ public fun FirExtension.createTopLevelClassFromShape(
   config: ClassBuildingContext.() -> Unit = {},
 ): FirRegularClass {
   val supertypes = supertypesOf(shape)
-  return createTopLevelClass(classId, key, shape.shape.kind.toFir()) { configureClass(shape, supertypes, config) }
+  return createTopLevelClass(
+    classId = classId,
+    key = key,
+    classKind = shape.shape.kind.toFir()
+  ) {
+    configureClass(shape, supertypes, config)
+  }
 }
 
 /** Creates the companion object of [owner] with the supertypes of the shape (companions are public and final). */
@@ -115,6 +134,7 @@ public fun FirExtension.createCompanionObjectFromShape(
   require(shape.shape.kind != TClassKind.INTERFACE) {
     "Shape '${shape.shape.name}' is an interface and cannot describe a companion object"
   }
+
   val supertypes = supertypesOf(shape)
   return createCompanionObject(owner, key) {
     supertypes.forEach(::superType)
@@ -128,14 +148,20 @@ private fun ClassBuildingContext.configureClass(
   config: ClassBuildingContext.() -> Unit,
 ) {
   visibility = shape.shape.visibility.toVisibility()
-  if (shape.shape.isOpen) modality = Modality.OPEN
+  if (shape.shape.isOpen) {
+    modality = Modality.OPEN
+  }
   supertypes.forEach(::superType)
   config()
 }
 
 /** The types the shape adds as supertypes, e.g. for `FirSupertypeGenerationExtension.computeAdditionalSupertypes`. */
-public fun FirExtension.supertypesOf(shape: BoundShape): List<ConeKotlinType> =
-  shape.shape.supertypes.map { typesOf(shape, owner = null).cone(it) }
+public fun FirExtension.supertypesOf(shape: BoundShape): List<ConeKotlinType> {
+  return shape
+    .shape
+    .supertypes
+    .map { typesOf(shape, owner = null).cone(it) }
+}
 
 /**
  * Creates the constructors the shape declares, for `generateConstructors`. Pass
@@ -149,7 +175,12 @@ public fun FirExtension.createConstructorsFromShape(
   parameters: List<ShapeParameter> = emptyList(),
 ): List<FirConstructor> = shape.shape.constructors.map { constructor ->
   val types = typesOf(shape, owner)
-  createConstructor(owner, key, constructor.isPrimary, generateDelegatedNoArgConstructorCall) {
+  createConstructor(
+    owner = owner,
+    key = key,
+    isPrimary = constructor.isPrimary,
+    generateDelegatedNoArgConstructorCall = generateDelegatedNoArgConstructorCall
+  ) {
     visibility = constructor.visibility.toVisibility()
     valueParameters(expand(constructor.parameters, parameters, types))
   }
@@ -157,7 +188,13 @@ public fun FirExtension.createConstructorsFromShape(
 
 private fun FunctionBuildingContext<*>.valueParameters(parameters: List<ShapeParameter>) {
   for (parameter in parameters) {
-    valueParameter(parameter.name, parameter.type, parameter.isCrossinline, parameter.isNoinline, parameter.isVararg)
+    valueParameter(
+      parameter.name,
+      parameter.type,
+      parameter.isCrossinline,
+      parameter.isNoinline,
+      parameter.isVararg
+    )
   }
 }
 
@@ -165,13 +202,19 @@ private fun FunctionBuildingContext<*>.valueParameters(parameters: List<ShapePar
 private fun expand(declared: List<TParameter>, spliced: List<ShapeParameter>, types: ConeTypes): List<ShapeParameter> {
   require(spliced.isEmpty() || declared.any { it.isSplice }) { "Parameters were passed for a shape member without a `vararg ...: ParameterSplice`" }
   return declared.flatMap { parameter ->
-    if (parameter.isSplice) spliced
-    else listOf(
-      ShapeParameter(
-        Name.identifier(parameter.name), types.cone(parameter.type), parameter.varargElementType != null,
-        parameter.isCrossinline, parameter.isNoinline,
+    if (parameter.isSplice) {
+      spliced
+    } else {
+      listOf(
+        ShapeParameter(
+          name = Name.identifier(parameter.name),
+          type = types.cone(parameter.type),
+          isVararg = parameter.varargElementType != null,
+          isCrossinline = parameter.isCrossinline,
+          isNoinline = parameter.isNoinline,
+        )
       )
-    )
+    }
   }
 }
 
@@ -181,15 +224,29 @@ public fun FirExtension.createPropertiesFromShape(
   shape: BoundShape,
   name: Name,
   key: GeneratedDeclarationKey,
-): List<FirProperty> = shape.shape.membersNamed(name.asString()).filterIsInstance<MemberShape.Property>().map { property ->
-  val modality = generatedModality(shape.shape, property)
-  val type = typesOf(shape, owner).cone(property.type)
-  createMemberProperty(owner, key, name, type, isVal = !property.isVar, hasBackingField = modality != Modality.ABSTRACT) {
-    visibility = property.visibility.toVisibility()
-    this.modality = modality
-    if (property.isOverride) status { isOverride = true }
-  }
-}
+): List<FirProperty> =
+  shape
+    .shape
+    .membersNamed(name.asString())
+    .filterIsInstance<MemberShape.Property>()
+    .map { property ->
+      val modality = generatedModality(shape.shape, property)
+      val type = typesOf(shape, owner).cone(property.type)
+      createMemberProperty(
+        owner,
+        key,
+        name,
+        type,
+        isVal = !property.isVar,
+        hasBackingField = modality != Modality.ABSTRACT
+      ) {
+        visibility = property.visibility.toVisibility()
+        this.modality = modality
+        if (property.isOverride) {
+          status { isOverride = true }
+        }
+      }
+    }
 
 /** Creates the shape's functions named [name] as members of [owner], for `generateFunctions`. */
 public fun FirExtension.createFunctionsFromShape(
@@ -197,9 +254,21 @@ public fun FirExtension.createFunctionsFromShape(
   shape: BoundShape,
   name: Name,
   key: GeneratedDeclarationKey,
-): List<FirNamedFunction> = shape.shape.membersNamed(name.asString()).filterIsInstance<MemberShape.Function>().map { function ->
-  createFunction(owner, shape, function, key, name, emptyList())
-}
+): List<FirNamedFunction> =
+  shape
+    .shape
+    .membersNamed(name.asString())
+    .filterIsInstance<MemberShape.Function>()
+    .map { function ->
+      createFunction(
+        owner,
+        shape,
+        function,
+        key,
+        name,
+        emptyList()
+      )
+    }
 
 /**
  * Creates a member of [owner] from the shape function [member], named [name] (by default the shape's name, so
@@ -214,9 +283,21 @@ public fun FirExtension.createFunctionFromShape(
   name: Name = Name.identifier(member),
   parameters: List<ShapeParameter> = emptyList(),
 ): FirNamedFunction {
-  val function = shape.shape.membersNamed(member).filterIsInstance<MemberShape.Function>().singleOrNull()
+  val function = shape
+    .shape
+    .membersNamed(member)
+    .filterIsInstance<MemberShape.Function>()
+    .singleOrNull()
     ?: error("Shape '${shape.shape.name}' declares no single function '$member'")
-  return createFunction(owner, shape, function, key, name, parameters)
+
+  return createFunction(
+    owner,
+    shape,
+    function,
+    key,
+    name,
+    parameters
+  )
 }
 
 private fun FirExtension.createFunction(
@@ -228,15 +309,29 @@ private fun FirExtension.createFunction(
   parameters: List<ShapeParameter>,
 ): FirNamedFunction {
   val types = typesOf(shape, owner)
-  return createMemberFunction(owner, key, name, types.cone(function.returnType)) {
+  return createMemberFunction(
+    owner,
+    key,
+    name,
+    types.cone(function.returnType)
+  ) {
     visibility = function.visibility.toVisibility()
     modality = generatedModality(shape.shape, function)
-    if (function.isOverride || function.isOperator || function.isInfix || function.isExternal) {
-      status {
-        if (function.isOverride) isOverride = true
-        if (function.isOperator) isOperator = true
-        if (function.isInfix) isInfix = true
-        if (function.isExternal) isExternal = true
+    status {
+      if (function.isOverride) {
+        isOverride = true
+      }
+
+      if (function.isOperator) {
+        isOperator = true
+      }
+
+      if (function.isInfix) {
+        isInfix = true
+      }
+
+      if (function.isExternal) {
+        isExternal = true
       }
     }
     function.receiverType?.let { extensionReceiverType(types.cone(it)) }
@@ -248,28 +343,41 @@ private fun FirExtension.createFunction(
  * Members of interface shapes keep their modality. In class shapes, `abstract` only means "the body comes
  * later" (the IR phase fills it), so those members are generated final.
  */
-private fun generatedModality(shape: ClassShape, member: MemberShape): Modality = when {
-  shape.kind == TClassKind.INTERFACE -> member.modality.toFir()
-  member.modality == TModality.OPEN -> Modality.OPEN
-  else -> Modality.FINAL
+private fun generatedModality(shape: ClassShape, member: MemberShape): Modality {
+  return when {
+    shape.kind == TClassKind.INTERFACE -> member.modality.toFir()
+    member.modality == TModality.OPEN -> Modality.OPEN
+    else -> Modality.FINAL
+  }
 }
 
 /** Cone types of a bound shape: its type parameters are the bound type arguments; `This` is [owner]. */
 private fun FirExtension.typesOf(shape: BoundShape, owner: FirClassSymbol<*>?) =
   ConeTypes(session, owner, "Shape '${shape.shape.name}'") { parameter ->
-    val argument = shape.typeArguments.getOrNull(parameter.index)
+    val argument = shape
+      .typeArguments
+      .getOrNull(parameter.index)
       ?: error("Shape '${shape.shape.name}' references unknown type parameter #${parameter.index}")
-    if (parameter.isNullable) argument.withNullability(true, session.typeContext) else argument
+
+    if (parameter.isNullable) {
+      argument.withNullability(true, session.typeContext)
+    } else {
+      argument
+    }
   }
 
-private fun TClassKind.toFir(): ClassKind = when (this) {
-  TClassKind.CLASS -> ClassKind.CLASS
-  TClassKind.INTERFACE -> ClassKind.INTERFACE
-  TClassKind.OBJECT -> ClassKind.OBJECT
+private fun TClassKind.toFir(): ClassKind {
+  return when (this) {
+    TClassKind.CLASS -> ClassKind.CLASS
+    TClassKind.INTERFACE -> ClassKind.INTERFACE
+    TClassKind.OBJECT -> ClassKind.OBJECT
+  }
 }
 
-private fun TModality.toFir(): Modality = when (this) {
-  TModality.FINAL -> Modality.FINAL
-  TModality.OPEN -> Modality.OPEN
-  TModality.ABSTRACT -> Modality.ABSTRACT
+private fun TModality.toFir(): Modality {
+  return when (this) {
+    TModality.FINAL -> Modality.FINAL
+    TModality.OPEN -> Modality.OPEN
+    TModality.ABSTRACT -> Modality.ABSTRACT
+  }
 }

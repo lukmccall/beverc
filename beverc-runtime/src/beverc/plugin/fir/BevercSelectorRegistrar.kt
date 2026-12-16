@@ -19,11 +19,15 @@ public class BevercSelectorRegistrar(
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     for (rule in plugin.memberRules) {
       val selector = rule.selector
-      if (selector is ClassSelector.Annotated) register(selector.predicate)
+      if (selector is ClassSelector.Annotated) {
+        register(selector.predicate)
+      }
     }
     for (rule in plugin.siblingRules) {
       val selector = rule.selector
-      if (selector is FunctionSelector.Annotated) register(selector.predicate)
+      if (selector is FunctionSelector.Annotated) {
+        register(selector.predicate)
+      }
     }
   }
 }

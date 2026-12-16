@@ -41,7 +41,9 @@ public fun FirExtension.createMemberFunctionFromTemplate(
   val template = instance.template
   val types = TemplateTypes(session, owner, template)
   return createMemberFunction(
-    owner, BevercTemplateKey(instance, isOverride), Name.identifier(instance.name),
+    owner = owner,
+    key = BevercTemplateKey(instance, isOverride),
+    name = Name.identifier(instance.name),
     returnTypeProvider = { types.cone(template.returnType, it) },
   ) {
     configure(template, types, asMember = true)
@@ -51,25 +53,50 @@ public fun FirExtension.createMemberFunctionFromTemplate(
       val inherited = inheritedModifiers(owner, Name.identifier(instance.name))
       status {
         this.isOverride = true
-        if (inherited.isOperator) this.isOperator = true
-        if (inherited.isInfix) this.isInfix = true
+
+        if (inherited.isOperator) {
+          this.isOperator = true
+        }
+
+        if (inherited.isInfix) {
+          this.isInfix = true
+        }
       }
     }
   }
 }
 
-private class InheritedModifiers(var isOperator: Boolean = false, var isInfix: Boolean = false)
+private class InheritedModifiers(
+  var isOperator: Boolean = false,
+  var isInfix: Boolean = false
+)
 
 private fun FirExtension.inheritedModifiers(owner: FirClassSymbol<*>, name: Name): InheritedModifiers {
   val result = InheritedModifiers()
-  val superTypes = lookupSuperTypes(listOf(owner), lookupInterfaces = true, deep = true, useSiteSession = session, substituteTypes = false)
+  val superTypes = lookupSuperTypes(
+    symbols = listOf(owner),
+    lookupInterfaces = true,
+    deep = true,
+    useSiteSession = session,
+    substituteTypes = false
+  )
+
   for (superType in superTypes) {
-    val superClass = superType.toRegularClassSymbol(session) ?: continue
-    session.declaredMemberScope(superClass, memberRequiredPhase = null).processFunctionsByName(name) { function ->
-      // Raw (declared) status: safe to read in any phase; the original declaration carries the modifiers.
-      if (function.rawStatus.isOperator) result.isOperator = true
-      if (function.rawStatus.isInfix) result.isInfix = true
-    }
+    val superClass = superType.toRegularClassSymbol(session)
+      ?: continue
+
+    session
+      .declaredMemberScope(superClass, memberRequiredPhase = null)
+      .processFunctionsByName(name) { function ->
+        // Raw (declared) status: safe to read in any phase; the original declaration carries the modifiers.
+        if (function.rawStatus.isOperator) {
+          result.isOperator = true
+        }
+
+        if (function.rawStatus.isInfix) {
+          result.isInfix = true
+        }
+      }
   }
   return result
 }
@@ -86,7 +113,8 @@ public fun FirExtension.createTopLevelFunctionFromTemplate(
   }
   val types = TemplateTypes(session, owner = null, template)
   return createTopLevelFunction(
-    BevercTemplateKey(instance), CallableId(packageFqName, Name.identifier(instance.name)),
+    key = BevercTemplateKey(instance),
+    callableId = CallableId(packageFqName, Name.identifier(instance.name)),
     returnTypeProvider = { types.cone(template.returnType, it) },
     containingFileName = containingFileName,
   ) {
@@ -94,26 +122,38 @@ public fun FirExtension.createTopLevelFunctionFromTemplate(
   }
 }
 
-private fun SimpleFunctionBuildingContext.configure(template: FunctionTemplate, types: TemplateTypes, asMember: Boolean) {
+private fun SimpleFunctionBuildingContext.configure(
+  template: FunctionTemplate,
+  types: TemplateTypes,
+  asMember: Boolean
+) {
   visibility = template.visibility.toVisibility()
   status {
     isOperator = template.isOperator
     isInfix = template.isInfix
   }
   for (typeParameter in template.typeParameters) {
-    typeParameter(Name.identifier(typeParameter.name), typeParameter.variance.toVariance(), typeParameter.isReified) {
-      for (bound in typeParameter.bounds) bound { types.cone(bound, it) }
+    typeParameter(
+      name = Name.identifier(typeParameter.name),
+      variance = typeParameter.variance.toVariance(),
+      isReified = typeParameter.isReified
+    ) {
+      for (bound in typeParameter.bounds) {
+        bound { types.cone(bound, it) }
+      }
     }
   }
+
   val receiver = template.receiverType
   // As a member, the template receiver becomes the dispatch receiver.
   if (receiver != null && !asMember) {
     extensionReceiverType { types.cone(receiver, it) }
   }
+
   for (parameter in template.signatureParameters(asMember)) {
     valueParameter(
-      Name.identifier(parameter.name),
-      { types.cone(parameter.type, it) },
+      name = Name.identifier(parameter.name),
+      typeProvider = { types.cone(parameter.type, it) },
       isCrossinline = parameter.isCrossinline,
       isNoinline = parameter.isNoinline,
       isVararg = parameter.varargElementType != null,
@@ -123,11 +163,18 @@ private fun SimpleFunctionBuildingContext.configure(template: FunctionTemplate, 
 }
 
 /** Cone types of a template's signature; its type parameters are the generated function's own. */
-private class TemplateTypes(private val session: FirSession, private val owner: FirClassSymbol<*>?, private val template: FunctionTemplate) {
-  fun cone(type: TType, typeParameters: List<FirTypeParameterRef>): ConeKotlinType =
-    ConeTypes(session, owner, "Template '${template.name}'") { parameter ->
-      val symbol = typeParameters.getOrNull(parameter.index)?.symbol
+private class TemplateTypes(
+  private val session: FirSession,
+  private val owner: FirClassSymbol<*>?,
+  private val template: FunctionTemplate
+) {
+  fun cone(type: TType, typeParameters: List<FirTypeParameterRef>): ConeKotlinType {
+    return ConeTypes(session, owner, "Template '${template.name}'") { parameter ->
+      val symbol = typeParameters
+        .getOrNull(parameter.index)
+        ?.symbol
         ?: error("Template '${template.name}' references unknown type parameter #${parameter.index}")
       ConeTypeParameterTypeImpl(ConeTypeParameterLookupTag(symbol), parameter.isNullable)
     }.cone(type)
+  }
 }

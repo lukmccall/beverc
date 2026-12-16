@@ -55,7 +55,11 @@ internal class FirRuleIndex(private val session: FirSession, private val plugin:
     val siblings by lazy { plugin.siblingsFor(context) }
 
     val nestedShapes by lazy {
-      if (owner.isPluginGenerated) emptyList() else context.nestedShapes(matches.flatMap { it.classes })
+      if (owner.isPluginGenerated) {
+        emptyList()
+      } else {
+        context.nestedShapes(matches.flatMap { it.classes })
+      }
     }
 
     val nestedClasses by lazy { context.nestedDeclarations(nestedShapes) }
@@ -64,22 +68,33 @@ internal class FirRuleIndex(private val session: FirSession, private val plugin:
     val callableNames: Set<Name> by lazy {
       buildSet {
         addAll(functions.keys)
-        for (shape in shapes) addAll(shape.callableNames(owner))
+        for (shape in shapes) {
+          addAll(shape.callableNames(owner))
+        }
         addAll(siblings.keys)
       }
     }
   }
 
   private fun shapesFor(owner: FirClassSymbol<*>): List<GeneratedClass> {
-    if (!owner.isPluginGenerated && !owner.isCompanion) return emptyList()
+    if (!owner.isPluginGenerated && !owner.isCompanion) {
+      return emptyList()
+    }
 
     val outerId = owner.classId.outerClassId
     if (outerId == null) {
-      val generated = topLevelClasses[owner.classId] ?: return emptyList()
-      return if (generated.matches(owner)) listOf(generated) else emptyList()
+      val generated = topLevelClasses[owner.classId]
+        ?: return emptyList()
+      return if (generated.matches(owner)) {
+        listOf(generated)
+      } else {
+        emptyList()
+      }
     }
 
-    val outer = outerId.toSymbol(session) as? FirClassSymbol<*> ?: return emptyList()
+    val outer = outerId.toSymbol(session) as? FirClassSymbol<*>
+      ?: return emptyList()
+
     return this[outer].nestedShapes.filter { it.matches(owner) }
   }
 }

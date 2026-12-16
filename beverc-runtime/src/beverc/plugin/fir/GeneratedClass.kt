@@ -61,7 +61,9 @@ internal fun MemberContext.nestedDeclarations(shapes: List<GeneratedClass>): Map
     if (spec is ClassSpec.Nested) putIfAbsent(spec.name, shape)
   }
 
-  val companion = shapes.firstOrNull { it.spec is ClassSpec.Companion } ?: return@buildMap
+  val companion = shapes.firstOrNull { it.spec is ClassSpec.Companion }
+    ?: return@buildMap
+
   if ((owner as? FirRegularClassSymbol)?.companionObjectSymbol == null) {
     putIfAbsent(SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT, companion)
   }
